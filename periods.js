@@ -44,7 +44,10 @@ function updatePeriods(cards, today) {
       }
       b.end = end;
       if (b.seasonal) b.value = end.slice(5, 7) === "12" ? 35 : 15;
-      if (b.kind === "activation") b.enrolled = false;
+      if (b.kind === "activation") {
+        b.enrolled = false;
+        delete b.customCategories;
+      }
       changed = true;
     }
   return changed;

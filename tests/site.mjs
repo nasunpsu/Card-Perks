@@ -87,7 +87,31 @@ test("built worker serves only browser assets without credentials", async () => 
   ]) {
     const res = await fetchAsset(path);
     assert.equal(res.status, 200);
-    assert.ok(!/sb_secret_[A-Za-z0-9_-]{16,}|fake-credential-for-tests/.test(await res.text()));
+    assert.ok(
+      !/sb_secret_[A-Za-z0-9_-]{16,}|fake-credential-for-tests/.test(
+        await res.text(),
+      ),
+    );
   }
   assert.equal((await fetchAsset("/api/me")).status, 401);
+});
+test("public feed forwards no credentials and serves bundled fallback", async (t) => {
+  const { default: worker } = await import("../build/worker.mjs");
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (...args) => {
+    requests.push(args);
+    throw Error("unavailable");
+  });
+  const res = await worker.fetch(
+    new Request(url + "/quarters.json", { headers: { cookie: "private" } }),
+    env,
+  );
+  assert.equal(res.headers.get("x-fallback"), "1");
+  assert.ok((await res.json()).discover);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0][1].headers, undefined);
+  assert.match(
+    requests[0][0],
+    /^https:\/\/raw.githubusercontent.com\/nasunpsu\/Card-Perks\//,
+  );
 });

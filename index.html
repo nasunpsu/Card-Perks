@@ -440,6 +440,14 @@
     dialog .close[hidden] {
       display: none;
     }
+    .quarter {padding-block:16px;margin-bottom:10px;overflow-wrap:anywhere}
+    .quarter .line {gap:8px;flex-wrap:wrap}
+    .quarter .qcats {font-weight:650;margin:12px 0 7px;line-height:1.45}
+    .quarter .qtag {background:#6666ee14;padding:8px 12px;border-radius:16px;font-size:13px;font-weight:600}
+    .quarter .qtag[aria-pressed=true]{background:#22bc891a;color:#098669}
+    .quarter .qbar {height:5px;background:#8882;border-radius:5px;overflow:hidden;margin:8px 0 12px}
+    .quarter .qbar div {background:#7773ef;height:100%}
+    @media(prefers-color-scheme:dark){.quarter .qtag[aria-pressed=true]{color:#68e3bd}}
   </style>
   <header></header>
   <main></main>
@@ -452,5 +460,6 @@
   <script src="cloud.js"></script>
   <script src="catalog.js"></script>
   <script src="annual.js"></script>
+  <script src="quarters.js"></script>
   <script src="app.js"></script>
 </html>

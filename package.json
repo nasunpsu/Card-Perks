@@ -1,7 +1,7 @@
 {
   "private": true,
   "scripts": {
-    "test": "node --test tests/core.mjs tests/periods.cjs tests/access.mjs tests/site.mjs",
+    "test": "node --test tests/core.mjs tests/periods.cjs tests/access.mjs tests/site.mjs tests/feed.mjs",
     "build": "esbuild node_modules/@supabase/supabase-js/dist/index.mjs --bundle --platform=browser --global-name=Supabase --minify --outfile=sdk.js && node server/build.mjs",
     "test:e2e": "node --test tests/browser.mjs"
   },

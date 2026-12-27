@@ -112,6 +112,27 @@ test("mobile wallet demo, issuer selection, credit edits and SUB", async (t) => 
   await page.locator("nav button").nth(4).click();
   assert.match(await annualCard.innerText(), /降级/);
   assert.match(await annualCard.innerText(), /−\$100/);
+  await page.click(".add");
+  await page.selectOption("dialog select:not([name])", "4");
+  assert.equal(await page.inputValue("[name=t]"), "16");
+  await page.fill("[name=num]", "5555");
+  await page.click("dialog form > .save:last-child");
+  await page.locator("nav button").first().click();
+  await page.click(".quarter .qtag");
+  await page.getByText("修正类别").click();
+  await page.fill("[name=cats]", "Test stores");
+  await page.click("dialog form > .save:last-child");
+  await page.reload();
+  assert.equal(
+    await page.getAttribute(".quarter .qtag", "aria-pressed"),
+    "true",
+  );
+  assert.equal(await page.innerText(".qcats"), "Test stores");
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
   assert.deepEqual(errors, []);
 });
 test("site session skips password; owner controls requests; guest sees no wallet", async (t) => {
@@ -121,6 +142,7 @@ test("site session skips password; owner controls requests; guest sees no wallet
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
   page.setDefaultTimeout(4500);
+  await page.clock.setFixedTime(new Date("2026-12-23T12:00:00Z"));
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   let role = "guest",
@@ -130,6 +152,19 @@ test("site session skips password; owner controls requests; guest sees no wallet
   await page.route("**/*", async (route) => {
     const { pathname, origin } = new URL(route.request().url());
     if (origin !== "https://wallet.test") return route.abort();
+    if (pathname === "/quarters.json")
+      return route.fulfill({
+        json: {
+          chase: {
+            "2026-Q4": {
+              categories: ["Seasonal stores"],
+              checked: "2026-12-22",
+              closed: true,
+            },
+          },
+          discover: {},
+        },
+      });
     if (pathname === "/api/me")
       return route.fulfill({
         json: { role, bound, email: "owner@example.org" },
@@ -147,12 +182,21 @@ test("site session skips password; owner controls requests; guest sees no wallet
           revision: 0,
           cards: [
             {
-              t: 1,
+              t: 6,
               p: 1,
               fee: 895,
               renew: "2030-11-12",
               num: "1111",
-              items: [],
+              items: [
+                {
+                  name: "Quarter",
+                  kind: "activation",
+                  cycle: 3,
+                  end: "2026-12-31",
+                  value: 1500,
+                  used: 123,
+                },
+              ],
             },
           ],
         },
@@ -171,6 +215,8 @@ test("site session skips password; owner controls requests; guest sees no wallet
   role = "owner";
   bound = true;
   await page.reload();
+  await page.getByText("Seasonal stores").waitFor();
+  assert.match(await page.innerText(".quarter"), /激活已截止/);
   await page.click(".brand");
   await page.waitForSelector('[data-action="POST"]');
   assert.equal(reads, 1);

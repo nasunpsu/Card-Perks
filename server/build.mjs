@@ -10,6 +10,7 @@ const files = [
   "manifest.webmanifest",
   "sdk.js",
   "app.js",
+  "quarters.js",
   "catalog.js",
   "config.js",
   "storage.js",
@@ -59,6 +60,15 @@ writeFileSync(
     `
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname
+ if(path==="/quarters.json"){
+  try{
+   const res=await fetch("https://raw.githubusercontent.com/nasunpsu/Card-Perks/main/data/quarters.json",{redirect:"error",signal:AbortSignal.timeout(6000)});
+   if(!res.ok)throw Error();
+   const data=await res.json();
+   if(!data.chase||!data.discover)throw Error();
+   return Response.json(data,{headers:{"Cache-Control":"public, max-age=1800"}});
+  }catch{return Response.json(${read("data/quarters.json", "utf8")},{headers:{"X-Fallback":"1"}})}
+ }
  if(path.startsWith('/api/'))return handle(request,env,cloudConfig,validCards)
  const file=assets[path==='/'?'/index.html':path]
  if(!file)return new Response('Not found',{status:404})

@@ -19,6 +19,9 @@ function validCards(cards) {
           (b) =>
             b &&
             typeof b.name === "string" &&
+            (b.customCategories === undefined ||
+              (typeof b.customCategories === "string" &&
+                b.customCategories.length <= 160)) &&
             (b.cycle === undefined || [0, 1, 3, 6, 12, 99].includes(b.cycle)) &&
             (b.history === undefined ||
               (Array.isArray(b.history) &&

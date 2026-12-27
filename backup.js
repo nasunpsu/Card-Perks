@@ -61,7 +61,7 @@ function parseWallet(text) {
     for (const b of c.items) {
       check(
         b,
-        "name value used cycle kind hidden end seasonal enrolled before history entries",
+        "name value used cycle kind hidden end seasonal enrolled customCategories before history entries",
       );
       if (
         ![undefined, "", "券", "次", "activation", "spend", "enroll"].includes(

@@ -171,6 +171,7 @@ function changeUsedFilter(enabled) {
   render();
 }
 function render() {
+  refreshQuarters();
   let cards = db.filter((c) => !c.archived && (!person || c.p === person)),
     items = cards
       .flatMap((c) => c.items.filter((b) => !b.hidden).map((b) => ({ b, c })))
@@ -280,6 +281,7 @@ function render() {
   $("main").innerHTML =
     [
       hero +
+        quarterPanel(cards) +
         '<div class="grid"><div>' +
         heading("即将到期", 2) +
         benefits(pending.slice(0, 4)) +
@@ -422,6 +424,7 @@ const issuers = [
   ["Chase", [2, 5, 6, 7, 8, 9, 10, 11]],
   ["Bank of America", [13, 14, 15]],
   ["Bilt", [12]],
+  ["Discover", [16]],
 ];
 function issuerPicker() {
   return `<label>发卡银行 / 品牌<select required onchange="selectIssuer(this)">
@@ -580,6 +583,7 @@ function sub(i) {
 function refreshPeriods() {
   if ((hosted && !wallet) || busy || modal.open || document.hidden) return;
   if (updatePeriods(db, date(0))) save();
+  else refreshQuarters();
 }
 document.addEventListener("visibilitychange", refreshPeriods);
 modal.addEventListener("close", refreshPeriods);

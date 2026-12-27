@@ -44,6 +44,7 @@ function app() {
     "cloud.js",
     "catalog.js",
     "annual.js",
+    "quarters.js",
     "app.js",
   ])
     vm.runInContext(readFileSync(file, "utf8"), context, { filename: file });
@@ -320,4 +321,24 @@ test("invalid dated records cannot be restored", () => {
     'db[0].items[0].entries[0].actual=0;db[0].items[0].entries[0].day="2026-02-30"',
   );
   assert.throws(() => run("parseWallet(exportWallet())"));
+});
+test("quarter dates, manual overrides, per-card activation and backup", () => {
+  const { run } = app();
+  assert.equal(run('quarterKey("2026-12-31",1)'), "2027-Q1");
+  assert.equal(run('quarterKey("2027-04-01")'), "2027-Q2");
+  run(`db=[5,6,7,16].map((t,i)=>card(t,1,"000"+i,date(45)));
+ const nowQ=quarterKey(date(0)), nxtQ=quarterKey(date(0),1);
+ mergeQuarters({chase:{[nowQ]:{categories:["<b>Food"],checked:date(0)},[nxtQ]:{categories:["Future"],checked:date(0)}}});
+ mergeQuarters({chase:{[nowQ]:{categories:["stale"],checked:date(-5)}},discover:{[nowQ]:{categories:["invalid"],checked:"2026-02-31"}}});
+ markQuarter(0,0)`);
+  assert.ok(run("db[0].items[0].enrolled&&!db[1].items[0].enrolled"));
+  const html = run("quarterPanel(db)");
+  assert.match(html, /&lt;b>Food/);
+  assert.match(html, /Future/);
+  assert.match(html, /Discover it/);
+  assert.doesNotMatch(html, /Unlimited|invalid|stale/);
+  run('db[0].items[0].customCategories="local";parseWallet(exportWallet())');
+  assert.match(run("quarterPanel(db)"), /local/);
+  run("updatePeriods(db,date(100))");
+  assert.ok(run("!db[0].items[0].enrolled&&!db[0].items[0].customCategories"));
 });

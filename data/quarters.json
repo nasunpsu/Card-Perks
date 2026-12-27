@@ -1,0 +1,54 @@
+{
+  "chase": {
+    "2026-Q4": {
+      "categories": [
+        "Grocery Stores (excluding Walmart ® and Target ® )",
+        "Dining",
+        "American Red Cross ®"
+      ],
+      "checked": "2026-12-27",
+      "source": "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex",
+      "closed": true
+    },
+    "2027-Q1": {
+      "categories": [
+        "Grocery Stores (excluding Walmart ® and Target ® )",
+        "Top Streaming Services"
+      ],
+      "checked": "2026-12-27",
+      "source": "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex"
+    },
+    "2027-Q2": {
+      "categories": [
+        "Gas Stations",
+        "Public Transit",
+        "EV Charging",
+        "Live Entertainment"
+      ],
+      "checked": "2026-12-27",
+      "source": "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex"
+    }
+  },
+  "discover": {
+    "2026-Q4": {
+      "categories": [
+        "Restaurants",
+        "Entertainment",
+        "Utilities"
+      ],
+      "checked": "2026-12-27",
+      "source": "https://card.discover.com/cardissuer/public/rewards/offer/v1/offer-categories",
+      "activateFrom": "2026-09-01"
+    },
+    "2027-Q1": {
+      "categories": [
+        "Grocery Stores",
+        "Home Improvement Stores",
+        "Department Stores"
+      ],
+      "checked": "2026-12-27",
+      "source": "https://card.discover.com/cardissuer/public/rewards/offer/v1/offer-categories",
+      "activateFrom": "2026-12-01"
+    }
+  }
+}

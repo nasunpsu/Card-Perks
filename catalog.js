@@ -41,6 +41,7 @@ const official = [
   "www.bankofamerica.com/credit-cards/products/cash-back-credit-card/",
   "www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/",
   "www.atmosrewards.com/",
+  "www.discover.com/credit-cards/cash-back/cashback-calendar.html",
 ];
 // Existing numeric template IDs are persisted. Append only.
 // name, amount, months (99 = anniversary), category, initially hidden
@@ -162,6 +163,12 @@ templates.push(
     ],
   ],
 );
+templates.push([
+  "Discover it Cash Back",
+  "discover-it-credit-card",
+  0,
+  freedom,
+]);
 const notes = [
   "美国超市和全球餐厅符合条件的消费可赚 4× MR，分别受年度上限限制。",
   "Uber Cash 每月 $15，12 月 $35。Hotel Credit 限符合条款的预付住宿。Airline Fee 需选定航空公司。Walmart+ 按月费估算。另含 Centurion Lounge、Priority Pass、Delta Sky Club（有次数限制）、Marriott 与 Hilton Gold、租车会籍、Global Entry / TSA PreCheck、旅行及购物保障。按账户确认隐藏项资格。",
@@ -180,6 +187,7 @@ const notes = [
   "新卡按持卡年消费 $6,000 后获同行票。符合条件的首件托运行李免费，优先登机及机上消费折扣。",
   "季度各发两张 Lounge 和 Wi-Fi 券。年度 10,000 定级点，另享行李、优先登机及符合条件的 TSA PreCheck 福利。",
 ];
+notes.push("每季度激活后，指定类别合计前 $1,500 返现 5%。激活前消费不追溯。");
 function makeItem(t, row, renew) {
   const [
     name,

@@ -41,3 +41,11 @@ catalog.js 按固定编号追加卡片，卡面取自每张卡详情所链接的
 一键使用和增加累计金额将差额记在今天。券默认实际价值为零，现金类默认等于金额。点福利的使用明细可以录入多笔、折价、修改、删除和补录。旧版本只有合计的记录需先补日期，不能直接计入年度。已隐藏福利的已用价值计入年度，消费目标及 SUB 不计入。已归档卡可从卡片详情查阅。历史补录沿用该福利的周期和历史额度，缺少历史额度时按模板当前额度估算。
 
 v2 JSON 包含年度年费、续卡意向、备注和逐笔明细。支持导入 v1，请先刷新所有设备上的旧页面再编辑，避免旧版丢弃新字段。
+
+## v0.5 季度 5% 返现
+
+首页仅显示未归档且季度福利可见的 Freedom Visa、Freedom Flex 和 Discover it Cash Back。已持卡用户可在卡片详情检查模板更新。按设备本地日期选择季度，银行官网条款优先。点击「银行官网 · 激活」完成银行操作后，再手动标记激活。消费进度需自行填写，最高返现按上限的 5% 估算，不计入报销收益。手动修正类别只保留到本季度结束，清空可恢复自动值。
+
+GitHub Actions 每日检查银行公开数据。线上 Worker 从公开仓库读取 data/quarters.json，失败时回退到发布快照。客户端按银行与季度保留最近核对的版本，打开页面和保持前台时检查更新，超过七天会提示延迟。公开文件不包含家庭记录。激活、消费及修正随原有卡包同步。离线 Demo 不请求线上数据。
+
+来源包括 [Chase Freedom Flex](https://creditcards.chase.com/cash-back-credit-cards/freedom/flex)、[Discover 日历](https://www.discover.com/credit-cards/cash-back/cashback-calendar.html)、[Discover 官方数据](https://card.discover.com/cardissuer/public/rewards/offer/v1/offer-categories) 和 [Discover 卡面](https://www.uscreditcardguide.com/discover-it-credit-card/)。
