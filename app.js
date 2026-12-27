@@ -57,6 +57,7 @@ function go(n) {
   scrollTo(0, 0);
 }
 function save() {
+  snapshotFees(db);
   updatePeriods(db, date(0));
   if (wallet) return saveCloud();
   localStorage.setItem("perks-v1", JSON.stringify(db));
@@ -124,7 +125,10 @@ function benefits(items) {
 }
 function toggle(i, j) {
   let b = db[i].items[j];
-  if (b.used === b.value) b.used = b.before || 0;
+  if (!spending(b)) {
+    if (b.used < b.value && b.end < date(0)) return ledger(i, j);
+    quickUse(b);
+  } else if (b.used === b.value) b.used = b.before || 0;
   else {
     b.before = b.used;
     b.used = b.value;
@@ -303,9 +307,9 @@ function render() {
       `<div class="line"><h2>当期福利</h2><label class="used-filter"><input type="checkbox" id="hide-used" onchange="changeUsedFilter(this.checked)" ${hideUsed ? "checked" : ""}>隐藏已用完</label></div>` +
         benefits(hideUsed ? items.filter(({ b }) => b.used < b.value) : items),
       heading("开卡奖励 · SUB") + subs,
-      hero +
+      annualList(cards) +
         `<button class="backup-entry row" onclick="backupMenu()">备份与恢复 <small>JSON　›</small></button>` +
-        heading("福利使用率") +
+        heading("当期福利使用率") +
         '<div class="panel pad">' +
         money(total) +
         " / " +
@@ -355,6 +359,7 @@ function detail(i) {
       '/">北美信用卡指南 ' +
       icon("arrow-up-right") +
       "</a>" +
+      `<button class="save" onclick="reviewYear(${i})">持卡年度收益 ›</button>` +
       extra(i) +
       memberPanel(i) +
       "<h3>当期福利</h3>" +
@@ -408,7 +413,7 @@ function form(name, html, fn) {
     let v = Object.fromEntries(new FormData(e.target));
     for (let el of e.target.querySelectorAll("[type=number],select[name]"))
       v[el.name] = +v[el.name];
-    fn(v);
+    if (fn(v) === false) return;
     save();
   };
 }
@@ -460,8 +465,11 @@ function benefit(i, j) {
     b = c.items[j] || { name: "", value: 10, used: 0, end: date(30) };
   form(
     "记录福利",
-    field("name", "福利名称", b.name, "text") +
-      option("hidden", "隐藏并排除统计", b.hidden) +
+    (j !== undefined && !spending(b)
+      ? `<button type="button" class="save" onclick="ledger(${i},${j})">使用明细 · 补日期 / 编辑 ›</button>`
+      : "") +
+      field("name", "福利名称", b.name, "text") +
+      option("hidden", "隐藏并排除当期统计", b.hidden) +
       (enroll(b) ? option("enrolled", "已注册 / 已激活", b.enrolled) : "") +
       (b.seasonal !== undefined
         ? option("seasonal", "按月自动使用 $15 / 12 月 $35", b.seasonal)
@@ -498,6 +506,9 @@ function benefit(i, j) {
         "number",
         'min="0" step=".01" max="' + b.value + '"',
       ) +
+      (!spending(b)
+        ? "<small>增加累计用量会按今天记录差额。折价或补录请使用明细。</small>"
+        : "") +
       (b.history?.length
         ? "<details><summary>历史记录</summary>" +
           b.history
@@ -517,6 +528,26 @@ function benefit(i, j) {
           "</details>"
         : ""),
     (v) => {
+      if (!spending(b)) {
+        if (v.used < b.used) {
+          alert("请在使用明细中修改或删除记录。旧金额请先补日期。");
+          return false;
+        }
+        const amount = (cents(v.used) - cents(b.used)) / 100;
+        if (b.entries) v.entries = b.entries.slice();
+        if (amount > 0) {
+          if (!v.cycle && v.end < date(0)) {
+            alert("请在使用明细中补录实际日期");
+            return false;
+          }
+          (v.entries ??= []).push({
+            day: date(0),
+            amount,
+            actual: units(b) ? 0 : amount,
+            note: "",
+          });
+        }
+      }
       if (v.cycle) v.end = periodEnd(date(0), v.cycle, c.renew);
       v.hidden = !!v.hidden;
       v.kind = b.kind || "";

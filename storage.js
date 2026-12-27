@@ -31,6 +31,7 @@ function validCards(cards) {
             amount(b.value) &&
             (b.before === undefined || amount(b.before)),
         ) &&
+        validAnnual(c) &&
         (!c.sub ||
           (typeof c.sub.reward === "string" &&
             amount(c.sub.goal) &&

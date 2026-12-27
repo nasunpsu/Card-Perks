@@ -40,11 +40,11 @@ test("mobile wallet demo, issuer selection, credit edits and SUB", async (t) => 
   await page.selectOption("[name=t]", "1");
   assert.equal(await page.inputValue("[name=fee]"), "895");
   await page.fill("[name=num]", "0123");
-  await page.click("dialog .save");
+  await page.click("dialog form > .save:last-child");
   await page.locator(".cards button").last().click();
   await page.locator("dialog .grow").first().click();
   await page.fill("[name=used]", "4.25");
-  await page.click("dialog .save");
+  await page.click("dialog form > .save:last-child");
   await page.reload();
   await page.locator("nav button").nth(1).click();
   assert.equal(await page.locator(".cards button").count(), 4);
@@ -55,7 +55,7 @@ test("mobile wallet demo, issuer selection, credit edits and SUB", async (t) => 
   await page.locator("nav button").nth(3).click();
   await page.locator("main button").first().click();
   await page.fill("[name=spent]", "4900");
-  await page.click("dialog .save");
+  await page.click("dialog form > .save:last-child");
   assert.match(await page.innerText("main"), /98%/);
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
@@ -68,6 +68,21 @@ test("mobile wallet demo, issuer selection, credit edits and SUB", async (t) => 
       );
     }
   }
+  const annualCard = page.locator(".annual").filter({ hasText: "0123" });
+  await annualCard.click();
+  assert.match(await page.innerText("dialog"), /4\.25/);
+  await page.locator("dialog .row").first().click();
+  await page.locator("dialog .row").first().click();
+  await page.fill("[name=actual]", "0");
+  await page.fill("[name=note]", "zero value");
+  await page.click("dialog form > .save:last-child");
+  await annualCard.click();
+  await page.getByText("记录实付年费与续卡决定").click();
+  await page.fill("[name=fee]", "100");
+  await page.selectOption("[name=choice]", "3");
+  await page.click("dialog form > .save:last-child");
+  assert.match(await annualCard.innerText(), /降级/);
+  assert.match(await annualCard.innerText(), /−\$100/);
   const downloadPromise = page.waitForEvent("download");
   await page.click(".backup-entry");
   await page.click("dialog .save");
@@ -93,5 +108,9 @@ test("mobile wallet demo, issuer selection, credit edits and SUB", async (t) => 
   await page.click("#replace");
   await page.getByText("已恢复", { exact: true }).waitFor();
   assert.equal(await page.locator(".cards button").count(), 4);
+  await page.click(".close");
+  await page.locator("nav button").nth(4).click();
+  assert.match(await annualCard.innerText(), /降级/);
+  assert.match(await annualCard.innerText(), /−\$100/);
   assert.deepEqual(errors, []);
 });

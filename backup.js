@@ -4,7 +4,7 @@ const backupScope = () => (wallet ? "family" : "demo");
 function exportWallet() {
   return JSON.stringify({
     format: "CardPerks",
-    version: 1,
+    version: 2,
     scope: backupScope(),
     created: new Date().toISOString(),
     cards: db,
@@ -22,7 +22,7 @@ function parseWallet(text) {
   } catch {
     fail();
   }
-  if (data?.format !== "CardPerks" || data.version !== 1)
+  if (data?.format !== "CardPerks" || ![1, 2].includes(data.version))
     throw Error("不支持此文件或备份版本。");
   if (data.scope !== backupScope())
     throw Error("Demo 与家庭备份不能混用，请切换到对应模式。");
@@ -42,7 +42,7 @@ function parseWallet(text) {
   for (const c of cards) {
     check(
       c,
-      "t p num renew fee items archived activeNames category tier boost sub",
+      "t p num renew fee items archived activeNames category tier boost sub years",
     );
     if (
       !realDate(c.renew) ||
@@ -61,7 +61,7 @@ function parseWallet(text) {
     for (const b of c.items) {
       check(
         b,
-        "name value used cycle kind hidden end seasonal enrolled before history",
+        "name value used cycle kind hidden end seasonal enrolled before history entries",
       );
       if (
         ![undefined, "", "券", "次", "activation", "spend", "enroll"].includes(
@@ -74,7 +74,7 @@ function parseWallet(text) {
       )
         fail();
       for (const h of [b, ...(b.history || [])]) {
-        if (h !== b) check(h, "end used value");
+        if (h !== b) check(h, "end used value entries");
         if (!realDate(h.end) || h.value <= 0 || h.used > h.value) fail();
       }
     }

@@ -43,6 +43,7 @@ function app() {
     "backup.js",
     "cloud.js",
     "catalog.js",
+    "annual.js",
     "app.js",
   ])
     vm.runInContext(readFileSync(file, "utf8"), context, { filename: file });
@@ -207,7 +208,7 @@ test("backup roundtrip includes every template, history, archived cards and SUB"
 test("backup rejects invalid values, unsupported versions and mixed scopes", () => {
   const { run } = app();
   for (const change of [
-    "x.version=2",
+    "x.version=3",
     'x.scope="family"',
     'x.cards[0].renew="2026-02-30"',
     "x.cards[0].items[0].used=1000",
@@ -246,4 +247,72 @@ test("hide completed keeps partial credits visible and leaves totals unchanged",
   assert.ok(nodes.main.innerHTML.includes("Hotel Credit"));
   run("changeUsedFilter(false)");
   assert.ok(nodes.main.innerHTML.includes("撤销使用"));
+});
+test("renewal date splits a single monthly benefit, supports zero value and independent annual fees", () => {
+  const { run } = app();
+  run(`const c=card(1,1,'0001','2026-04-15'), b=c.items[0];db=[c]
+ c.years={2022:{fee:5,choice:1,note:""},2023:{fee:0,choice:0,note:""}}
+ const tx=(day,amount,actual)=>({day,amount,actual,note:""})
+ postEntry(c,b,tx("2023-04-14",6,4.25))
+ postEntry(c,b,tx("2023-04-15",5,0))
+ postEntry(c,b,tx("2023-04-16",3,3))`);
+  assert.equal(run("annualReport(c,2022).net"), -0.75);
+  assert.equal(run("annualReport(c,2022).rate"), 85);
+  assert.equal(run("annualReport(c,2023).rate"), null);
+  assert.equal(run("annualReport(c,2023).net"), 3);
+  assert.equal(run("annualReport(c,2021).net"), null);
+  assert.throws(() => run('postEntry(c,b,tx("2023-04-16",2,2))'));
+  run('postEntry(c,b,tx("2023-04-16",4,1),b.history[0].entries[2])');
+  assert.equal(run("b.history[0].used"), 15);
+  assert.equal(run("annualReport(c,2023).net"), 1);
+  run("removeEntry(b.history[0],b.history[0].entries[2])");
+  assert.equal(run("annualReport(c,2023).net"), 0);
+  assert.ok(
+    run(
+      "JSON.stringify(parseWallet(exportWallet()).cards)===JSON.stringify(db)",
+    ),
+  );
+});
+test("v1 is undated until confirmed; no duplicate usage; rollover preserves values", () => {
+  const { run } = app();
+  run(`const x=JSON.parse(exportWallet());x.version=1;db=parseWallet(JSON.stringify(x)).cards
+ const c=db[1],b=c.items[1], y=feeYear(c)`);
+  assert.equal(run("annualReport(c,y).actual"), 0);
+  assert.equal(run("annualReport(c,y).pending"), 1);
+  run(
+    'postEntry(c,b,{day:date(0),amount:175,actual:90,note:"hotel"},undefined,b)',
+  );
+  assert.equal(run("b.used"), 175);
+  assert.equal(run("annualReport(c,y).pending"), 0);
+  run('updatePeriods(db,"2050-01-01")');
+  assert.equal(run("b.used"), 0);
+  assert.equal(run("annualReport(c,y).actual"), 90);
+  assert.ok(run("validCards(db)"));
+});
+test("unit redemptions count only assigned value; spending and SUB excluded", () => {
+  const { run } = app();
+  run(`const c=card(3,1,'9999',date(100)), b=c.items.find(units)
+ quickUse(b); b.entries[0].actual=260;c.sub={goal:4000,spent:4000};c.items.find(spending).used=25000`);
+  assert.equal(run("annualReport(c).actual"), 260);
+  run("quickUse(b)");
+  assert.equal(run("annualReport(c).actual"), 0);
+});
+test("failed save rolls back transactions and recorded fees together", async () => {
+  const { run, api } = app();
+  await run("loadWallet()");
+  const original = run("JSON.stringify(db)");
+  api.rpc = async () => ({ error: Error("version conflict") });
+  await run(
+    'quickUse(db[0].items[0]);db[0].years={[feeYear(db[0])]:{fee:5,choice:2,note:"test"}};save()',
+  );
+  assert.equal(run("JSON.stringify(db)"), original);
+});
+test("invalid dated records cannot be restored", () => {
+  const { run } = app();
+  run("quickUse(db[0].items[0]);db[0].items[0].entries[0].actual=-1");
+  assert.throws(() => run("parseWallet(exportWallet())"));
+  run(
+    'db[0].items[0].entries[0].actual=0;db[0].items[0].entries[0].day="2026-02-30"',
+  );
+  assert.throws(() => run("parseWallet(exportWallet())"));
 });

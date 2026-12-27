@@ -32,7 +32,13 @@ function updatePeriods(cards, today) {
       const end = periodEnd(today, b.cycle, c.renew);
       if (!legacy && end <= b.end) continue;
       if (!legacy || b.end < today) {
-        (b.history ??= []).push({ end: b.end, used: b.used, value: b.value });
+        (b.history ??= []).push({
+          end: b.end,
+          used: b.used,
+          value: b.value,
+          ...(b.entries ? { entries: b.entries } : {}),
+        });
+        delete b.entries;
         b.used = 0;
         delete b.before;
       }
