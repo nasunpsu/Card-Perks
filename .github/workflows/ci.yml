@@ -1,0 +1,22 @@
+name: CardPerks CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: TZ=America/Los_Angeles npm test
+      - run: TZ=Asia/Shanghai node --test tests/core.mjs tests/periods.cjs
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
