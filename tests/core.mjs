@@ -377,3 +377,20 @@ test("cross-year gaps await selection; fee boundary edits invalidate assignment"
   run('b.allocation.year="invalid"');
   assert.equal(run("validCards(db)"), false);
 });
+
+test("wallet groups by issuer without changing indices or mixing archived cards", () => {
+  const { run, nodes } = app();
+  run(`db=[6,1,5,16,1].map((t,i)=>card(t,i===3?2:1,"000"+i,date(40)));
+       db[4].archived=true;page=1;person=1;render()`);
+  const html=nodes.main.innerHTML;
+  assert.equal((html.match(/class="issuer-group"/g)||[]).length,2);
+  assert.match(html,/American Express<\/h3><small>1 张/);
+  assert.match(html,/Chase<\/h3><small>2 张/);
+  assert.doesNotMatch(html,/Discover/);
+  assert.ok(html.indexOf("detail(1)") < html.indexOf("detail(0)"));
+  assert.match(html,/detail\(4\)">已归档/);
+  assert.equal(run("db.map(c=>c.t).join()"),"6,1,5,16,1");
+  run("person=2;render()");
+  assert.match(nodes.main.innerHTML,/Discover<\/h3><small>1 张/);
+  assert.doesNotMatch(nodes.main.innerHTML,/Chase|American Express|已归档/);
+});
