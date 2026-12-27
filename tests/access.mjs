@@ -85,5 +85,54 @@ assert.deepEqual(await query("select cards,revision from cp_wallets"), [
 ]);
 await as(3);
 assert.deepEqual(await query("select cards from cp_wallets"), [{ cards: [] }]);
+// Simulate PostgREST identity and server header on a disposable database.
+await pg.exec("reset role");
+await pg.exec(
+  readFileSync("supabase/migrations/20261227183307_site_wallet.sql", "utf8"),
+);
+await pg.exec(
+  `insert into cp_private.gateway(family,digest) values ('${id(1)}',sha256('fixture'::bytea))`,
+);
+const site = async (op, visitor = "host", args = {}) =>
+  (
+    await pg.query(
+      "select cp_site($1,$2,'test@example.invalid',$3) as result",
+      [op, visitor, JSON.stringify(args)],
+    )
+  ).rows[0].result;
+await as(1);
+await assert.rejects(site("bind"), /permission|insufficient/i);
+await pg.exec(`set request.headers='{"x-cp-gateway":"fixture"}'`);
+await as(3);
+await assert.rejects(site("bind"), /permission|insufficient/i);
+await as(1);
+await site("bind");
+await assert.rejects(site("bind", "different"), /permission|insufficient/i);
+await assert.rejects(query("select cards from cp_wallets"), /permission/);
+await assert.rejects(save(3, []), /permission/);
+await pg.exec("set role anon");
+assert.deepEqual(await site("read"), { cards, revision: 3 });
+await site("request", "guest");
+await assert.rejects(site("read", "guest"), /permission|insufficient/i);
+await site("approve", "host", { target: "guest" });
+assert.equal(await site("save", "guest", { revision: 3, cards }), 4);
+await assert.rejects(
+  site("save", "host", { revision: 3, cards }),
+  /Refresh required/,
+);
+await assert.rejects(
+  site("remove", "guest", { target: "host" }),
+  /permission|insufficient/i,
+);
+await site("remove", "host", { target: "guest" });
+await assert.rejects(site("read", "guest"), /permission|insufficient/i);
+await assert.rejects(
+  site("save", "guest", { revision: 4, cards: [] }),
+  /permission|insufficient/i,
+);
+await assert.rejects(
+  site("remove", "host", { target: "host" }),
+  /permission|insufficient/i,
+);
 await pg.close();
 console.log("Family permissions and conflict checks passed");

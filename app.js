@@ -578,12 +578,14 @@ function sub(i) {
   );
 }
 function refreshPeriods() {
-  if (busy || modal.open || document.hidden) return;
+  if ((hosted && !wallet) || busy || modal.open || document.hidden) return;
   if (updatePeriods(db, date(0))) save();
 }
 document.addEventListener("visibilitychange", refreshPeriods);
 modal.addEventListener("close", refreshPeriods);
 setInterval(refreshPeriods, 60000);
-refreshPeriods();
-render();
+if (!hosted) {
+  refreshPeriods();
+  render();
+}
 startCloud();

@@ -1,16 +1,18 @@
 # CardPerks
 
-家庭信用卡管理交互原型。先运行 `npm ci` 和 `npm run build`，再运行 `python3 -m http.server 8080`，访问 http://localhost:8080 。
+本机 Demo 请在独立副本中将 config.js 的 cloudConfig.url 设为空字符串，再运行 npm ci、npm run build 和 python3 -m http.server 8080，访问 http://localhost:8080 。
 
 在首页勾选福利，点福利名称调整已用金额和截止日期。在卡包点卡面编辑续费日、打开指南或添加 SUB。Amex Uber Cash 和 Gold Dining Credit 按月重置，Platinum Hotel Credit 按自然半年重置。其他福利可编辑周期和日期。
 
-Demo 使用当前浏览器的 localStorage（perks-v1）。点左上角登录，创建家庭或接受邀请。云端卡包按家庭保存到 Supabase，打开页面或手动刷新时拉取，保存时检查版本冲突。每个账号只能加入一个家庭。邀请按邮箱匹配，需自行通知对方。暂不支持后台提醒。请勿录入敏感资料。
+Demo 使用当前浏览器的 localStorage（perks-v1）。线上家庭卡包由 Supabase 保存，打开或刷新时拉取，保存时检查版本冲突。请勿录入敏感资料。
 
 卡面来源为 [Gold](https://www.uscreditcardguide.com/amex-premier-rewards-gold-card/)、[Platinum](https://www.uscreditcardguide.com/amex-platinum-card/) 和 [Sapphire Preferred](https://www.uscreditcardguide.com/chase-sapphire-preferred-credit-card/) 信用卡指南，各品牌权利归原权利人。图标来自 Lucide，见 icons/LICENSE。
 
-## 自行部署
+## v0.4.1 单家庭登录
 
-在自己的 Supabase 项目应用 supabase/migrations 中的 SQL。开启邮箱确认，将 Auth 的 Site URL 设为部署地址，config.js 仅填写项目 URL 和 publishable key。禁止放入服务密钥。使用 npm test 在临时 PostgreSQL 实例检查访问控制。三个写入函数以 SECURITY DEFINER 执行，仅授权 authenticated，固定空 search_path，并在数据库校验调用者或已验证的受邀邮箱。站点访问权限须单独配置。
+主人核对当前 ChatGPT 账号后，通过原卡包主人的 Supabase 会话或邮箱密码一次性绑定。其他获准访问站点的账号需申请加入，由主人在左上角「家庭」批准或移除。成员可读写整个家庭。移除后禁止新的读写，已显示或下载的内容无法收回。
+
+本次迁移针对已有单家庭卡包。应用 supabase/migrations 后，由管理员在 cp_private.gateway 配置原卡包 owner_id 和随机 32 字节十六进制口令文本的 SHA-256 摘要（bytea）。口令仅配置为 Sites 服务端 secret CP_GATEWAY。config.js 只存项目地址与公开 publishable key。npm run build 生成 build/worker.mjs。仅部署在强制访问控制并可信注入身份头的 Sites 入口，禁止直接暴露 Worker。绑定成功时事务撤销旧客户端权限，回退旧版需管理员先审查并恢复原授权，单独回退前端无效。
 
 ## 模板与记录
 
@@ -21,7 +23,7 @@ catalog.js 按固定编号追加卡片，卡面取自每张卡详情所链接的
 使用 Node 24，先执行 `npm ci` 和 `npm run build`。
 
 - `npm test` 使用 Node 测试运行器执行模板、周期、统计、模拟 Supabase 读写和临时 PGlite 权限测试。测试在内存中模拟 auth.uid()，不连接正式项目。
-- `npx playwright install chromium` 后运行 `npm run test:e2e`。已有 Chromium 时可设置 CHROMIUM_PATH。浏览器测试仅加载本地文件，替换云端配置并阻止外部请求。覆盖 Demo 操作，不覆盖真实邮件登录或 iOS Safari。
+- `npx playwright install chromium` 后运行 `npm run test:e2e`。已有 Chromium 时可设置 CHROMIUM_PATH。浏览器测试仅加载本地文件，替换云端配置并阻止外部请求。覆盖 Demo 操作与模拟站点会话，不覆盖真实邮件登录或 iOS Safari。
 - GitHub Actions 工作流为 push、pull_request 和手动运行配置检查，不执行部署。发布前确认对应提交的检查结果。
 
 ## v0.3.3 备份与恢复

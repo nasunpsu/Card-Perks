@@ -42,16 +42,9 @@ function validCards(cards) {
 }
 function loadWallet() {
   return run(async () => {
-    const { data, error } = await client
-      .from("cp_wallets")
-      .select("owner_id,cards,revision")
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) {
-      if (wallet) return location.reload();
-      return account();
-    }
+    const data = await api("wallet");
     if (!validCards(data.cards)) throw Error("云端数据格式异常，已停止加载");
+    if (hosted) unlocked();
     wallet = data;
     db = structuredClone(data.cards);
     if (updatePeriods(db, date(0))) {
@@ -88,10 +81,10 @@ function saveCloud() {
 }
 async function persistWallet(cards = db) {
   if (!validCards(cards)) throw Error();
-  const revision = await rpc("cp_save", {
-    family: wallet.owner_id,
-    expected: wallet.revision,
-    payload: cards,
+  const revision = await api("wallet", "PUT", {
+    revision: wallet.revision,
+    cards,
   });
+  if (revision !== wallet.revision + 1) throw Error("保存未确认");
   wallet = { ...wallet, revision, cards: structuredClone(cards) };
 }

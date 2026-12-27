@@ -68,7 +68,12 @@ function app() {
     },
   };
   context.mock = api;
-  run("client=mock");
+  run(`api=async(path,method,args)=>{
+ if(!method)return (await mock.maybeSingle()).data
+ const result=await mock.rpc(path,args)
+ if(result.error)throw result.error
+ return result.data
+ }`);
   return { run, api, remote, storage, calls, alerts, nodes, document };
 }
 test("each template has one issuer, card image, link and valid defaults", () => {
@@ -113,10 +118,10 @@ test("cloud snapshot and local editing are isolated; writes include expected rev
   await run("save()");
   assert.equal(calls.length, 1);
   const [[name, args]] = calls;
-  assert.equal(name, "cp_save");
-  assert.equal(args.family, "family");
-  assert.equal(args.expected, 3);
-  assert.equal(args.payload[0].items[0].used, 6.5);
+  assert.equal(name, "wallet");
+  assert.equal(args.family, undefined);
+  assert.equal(args.revision, 3);
+  assert.equal(args.cards[0].items[0].used, 6.5);
   assert.equal(run("wallet.revision"), 4);
   assert.deepEqual([...storage], demoSnapshot);
 });
@@ -186,10 +191,10 @@ test("rollover saves exactly once when loading an old cloud period", async () =>
   Object.assign(remote.cards[0].items[0], { end: "2020-01-31", used: 4 });
   await run("loadWallet()");
   assert.equal(calls.length, 1);
-  const item = calls[0][1].payload[0].items[0];
+  const item = calls[0][1].cards[0].items[0];
   assert.equal(item.used, 0);
   assert.equal(item.history.at(-1).used, 4);
-  remote.cards = calls[0][1].payload;
+  remote.cards = calls[0][1].cards;
   remote.revision = 4;
   await run("loadWallet()");
   assert.equal(calls.length, 1);

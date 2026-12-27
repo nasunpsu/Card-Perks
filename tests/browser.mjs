@@ -114,3 +114,70 @@ test("mobile wallet demo, issuer selection, credit edits and SUB", async (t) => 
   assert.match(await annualCard.innerText(), /−\$100/);
   assert.deepEqual(errors, []);
 });
+test("site session skips password; owner controls requests; guest sees no wallet", async (t) => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+  page.setDefaultTimeout(4500);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  let role = "guest",
+    bound = false,
+    reads = 0;
+  const { default: worker } = await import("../build/worker.mjs");
+  await page.route("**/*", async (route) => {
+    const { pathname, origin } = new URL(route.request().url());
+    if (origin !== "https://wallet.test") return route.abort();
+    if (pathname === "/api/me")
+      return route.fulfill({
+        json: { role, bound, email: "owner@example.org" },
+      });
+    if (pathname === "/api/members")
+      return route.fulfill({
+        json: [
+          { subject: "b", address: "guest@example.org", status: "pending" },
+        ],
+      });
+    if (pathname === "/api/wallet") {
+      reads++;
+      return route.fulfill({
+        json: {
+          revision: 0,
+          cards: [
+            {
+              t: 1,
+              p: 1,
+              fee: 895,
+              renew: "2030-11-12",
+              num: "1111",
+              items: [],
+            },
+          ],
+        },
+      });
+    }
+    const response = await worker.fetch(new Request(origin + pathname), {});
+    return route.fulfill({
+      status: response.status,
+      contentType: response.headers.get("content-type"),
+      body: Buffer.from(await response.arrayBuffer()),
+    });
+  });
+  await page.goto("https://wallet.test/");
+  await page.waitForSelector("#bindOwner");
+  assert.equal(reads, 0);
+  role = "owner";
+  bound = true;
+  await page.reload();
+  await page.click(".brand");
+  await page.waitForSelector('[data-action="POST"]');
+  assert.equal(reads, 1);
+  role = "pending";
+  await page.reload();
+  await page.getByText(/申请已提交/).waitFor();
+  assert.equal(reads, 1);
+  assert.equal(await page.innerHTML("main"), "");
+  assert.deepEqual(errors, []);
+});
