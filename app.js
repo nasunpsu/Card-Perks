@@ -53,9 +53,9 @@ function demo() {
   let a = card(0, 1, "4281", date(19)),
     b = card(1, 2, "6025", date(47)),
     c = card(2, 1, "3190", date(135));
-  a.items[0].end = date(2);
+
   a.items[1].used = 10;
-  b.items[0].end = date(4);
+
   b.items[1].used = 175;
   c.items[0].end = date(12);
   c.sub = { reward: "75,000 UR", goal: 5000, spent: 3250, end: date(32) };
@@ -83,6 +83,7 @@ function go(n) {
   scrollTo(0, 0);
 }
 function save() {
+  updatePeriods(db, date(0));
   if (wallet) return saveCloud();
   localStorage.setItem("perks-v1", JSON.stringify(db));
   modal.close();
@@ -121,6 +122,10 @@ function benefits(items) {
           title(c) +
           " · " +
           label(c) +
+          "<br>" +
+          cycles[b.cycle || 0] +
+          " · " +
+          b.end +
           '</small></button><div class="price">' +
           money(done ? b.value : b.value - b.used) +
           "<small>" +
@@ -433,7 +438,24 @@ function benefit(i, j) {
   form(
     "记录福利",
     field("name", "福利名称", b.name, "text") +
-      field("end", "截止日期", b.end, "date") +
+      `重置周期<select name="cycle" onchange="this.form.end.readOnly=!!+this.value;if(+this.value)this.form.end.value=endOfPeriod(date(0),+this.value)">${Object.entries(
+        cycles,
+      )
+        .map(
+          ([key, label]) =>
+            '<option value="' +
+            key +
+            '" ' +
+            (+key === (b.cycle || 0) ? "selected" : "") +
+            ">" +
+            label +
+            "</option>",
+        )
+        .join("")}</select>` +
+      field("end", "截止日期", b.end, "date").replace(
+        "<input",
+        b.cycle ? "<input readonly" : "<input",
+      ) +
       field(
         "value",
         "额度 USD",
@@ -447,8 +469,28 @@ function benefit(i, j) {
         b.used,
         "number",
         'min="0" step=".01" max="' + b.value + '"',
-      ),
+      ) +
+      (b.history?.length
+        ? "<details><summary>历史记录</summary>" +
+          b.history
+            .slice()
+            .reverse()
+            .map(
+              (h) =>
+                "<p>" +
+                escapeText(h.end) +
+                " · " +
+                money(h.used) +
+                " / " +
+                money(h.value) +
+                "</p>",
+            )
+            .join("") +
+          "</details>"
+        : ""),
     (v) => {
+      if (v.cycle) v.end = endOfPeriod(date(0), v.cycle);
+      if (b.history) v.history = b.history;
       c.items[j ?? c.items.length] = v;
     },
   );
@@ -467,5 +509,13 @@ function sub(i) {
     },
   );
 }
+function refreshPeriods() {
+  if (busy || modal.open || document.hidden) return;
+  if (updatePeriods(db, date(0))) save();
+}
+document.addEventListener("visibilitychange", refreshPeriods);
+modal.addEventListener("close", refreshPeriods);
+setInterval(refreshPeriods, 60000);
+refreshPeriods();
 render();
 startCloud();

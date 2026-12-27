@@ -103,6 +103,13 @@ function validCards(cards) {
           (b) =>
             b &&
             typeof b.name === "string" &&
+            (b.cycle === undefined || [0, 1, 3, 6, 12].includes(b.cycle)) &&
+            (b.history === undefined ||
+              (Array.isArray(b.history) &&
+                b.history.every(
+                  (h) =>
+                    h && dateOk(h.end) && amount(h.used) && amount(h.value),
+                ))) &&
             dateOk(b.end) &&
             amount(b.used) &&
             amount(b.value) &&
@@ -130,6 +137,13 @@ function loadWallet() {
     if (!validCards(data.cards)) throw Error("云端数据格式异常，已停止加载");
     wallet = data;
     db = structuredClone(data.cards);
+    if (updatePeriods(db, date(0))) {
+      try {
+        await persistWallet();
+      } catch {
+        alert("周期已在本机更新，云端保存未确认，请刷新后核对。");
+      }
+    }
     modal.close();
     render();
     if (!db.length)
@@ -143,13 +157,7 @@ function saveCloud() {
   modal.close();
   return run(async () => {
     try {
-      if (!validCards(db)) throw Error();
-      const revision = await rpc("cp_save", {
-        family: wallet.owner_id,
-        expected: wallet.revision,
-        payload: db,
-      });
-      wallet = { ...wallet, revision, cards: structuredClone(db) };
+      await persistWallet();
     } catch {
       db = structuredClone(wallet.cards);
       show(
@@ -178,4 +186,14 @@ function startCloud() {
     if (user) await loadWallet();
   };
   document.head.append(script);
+}
+
+async function persistWallet() {
+  if (!validCards(db)) throw Error();
+  const revision = await rpc("cp_save", {
+    family: wallet.owner_id,
+    expected: wallet.revision,
+    payload: db,
+  });
+  wallet = { ...wallet, revision, cards: structuredClone(db) };
 }

@@ -2,9 +2,9 @@
 
 家庭信用卡管理交互原型。先运行 `npm ci` 和 `npm run build`，再运行 `python3 -m http.server 8080`，访问 http://localhost:8080 。
 
-在首页勾选福利，点福利名称调整已用金额和截止日期。在卡包点卡面编辑续费日、打开指南或添加 SUB。新卡默认以续费日作为示例福利截止日，请按实际条款调整。
+在首页勾选福利，点福利名称调整已用金额和截止日期。在卡包点卡面编辑续费日、打开指南或添加 SUB。Amex Uber Cash 和 Gold Dining Credit 按月重置，Platinum Hotel Credit 按自然半年重置。其他福利可编辑周期和日期。
 
-Demo 使用当前浏览器的 localStorage（perks-v1）。点左上角登录，创建家庭或接受邀请。云端卡包按家庭保存到 Supabase，打开页面或手动刷新时拉取，保存时检查版本冲突。每个账号只能加入一个家庭。邀请按邮箱匹配，需自行通知对方。暂不支持自动重置或后台提醒。请勿录入敏感资料。
+Demo 使用当前浏览器的 localStorage（perks-v1）。点左上角登录，创建家庭或接受邀请。云端卡包按家庭保存到 Supabase，打开页面或手动刷新时拉取，保存时检查版本冲突。每个账号只能加入一个家庭。邀请按邮箱匹配，需自行通知对方。暂不支持后台提醒。请勿录入敏感资料。
 
 卡面来源为 [Gold](https://www.uscreditcardguide.com/amex-premier-rewards-gold-card/)、[Platinum](https://www.uscreditcardguide.com/amex-platinum-card/) 和 [Sapphire Preferred](https://www.uscreditcardguide.com/chase-sapphire-preferred-credit-card/) 信用卡指南，各品牌权利归原权利人。图标来自 Lucide，见 icons/LICENSE。
 
