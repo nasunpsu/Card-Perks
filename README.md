@@ -15,3 +15,11 @@ Demo 使用当前浏览器的 localStorage（perks-v1）。点左上角登录，
 ## 模板与记录
 
 catalog.js 按固定编号追加卡片，卡面取自每张卡详情所链接的 US Credit Card Guide。官网入口用于核对条款，模板只覆盖常用权益。既有卡片在详情中选择更新。持卡年按续费月日推算，券数量按发放周期记录，不代表实际失效日。隐藏项、消费门槛、券和归档卡不计入可用报销金额。家庭成员共享修改权限，永久删除会影响整个家庭。
+
+## v0.3.2 测试
+
+使用 Node 24，先执行 `npm ci` 和 `npm run build`。
+
+- `npm test` 使用 Node 测试运行器执行模板、周期、统计、模拟 Supabase 读写和临时 PGlite 权限测试。测试在内存中模拟 auth.uid()，不连接正式项目。
+- `npx playwright install chromium` 后运行 `npm run test:e2e`。已有 Chromium 时可设置 CHROMIUM_PATH。浏览器测试仅加载本地文件，替换云端配置并阻止外部请求。覆盖 Demo 操作，不覆盖真实邮件登录或 iOS Safari。
+- GitHub Actions 工作流为 push、pull_request 和手动运行配置检查，不执行部署。发布前确认对应提交的检查结果。

@@ -1,0 +1,187 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import vm from "node:vm";
+
+// Load the same classic scripts as index.html, without credentials or network.
+function app() {
+  const nodes = {},
+    storage = new Map(),
+    alerts = [],
+    calls = [];
+  const document = {
+    body: {},
+    addEventListener() {},
+    querySelector(key) {
+      return (nodes[key] ??= {
+        addEventListener() {},
+        close() {
+          this.open = false;
+        },
+        showModal() {
+          this.open = true;
+        },
+      });
+    },
+  };
+  const context = vm.createContext({
+    document,
+    structuredClone,
+    setInterval() {},
+    cloudConfig: {},
+    alert: (m) => alerts.push(m),
+    localStorage: {
+      getItem: (k) => storage.get(k),
+      setItem: (k, v) => storage.set(k, v),
+    },
+  });
+  const run = (source) => vm.runInContext(source, context);
+  for (const file of ["periods.js", "cloud.js", "catalog.js", "app.js"])
+    vm.runInContext(readFileSync(file, "utf8"), context, { filename: file });
+  const remote = {
+    owner_id: "family",
+    revision: 3,
+    cards: structuredClone(run("db")),
+  };
+  const api = {
+    from(table) {
+      assert.equal(table, "cp_wallets");
+      return this;
+    },
+    select(cols) {
+      assert.equal(cols, "owner_id,cards,revision");
+      return this;
+    },
+    maybeSingle: async () => ({ data: structuredClone(remote) }),
+    rpc: async (name, args) => {
+      calls.push([name, structuredClone(args)]);
+      return { data: 4 };
+    },
+  };
+  context.mock = api;
+  run("client=mock");
+  return { run, api, remote, storage, calls, alerts, nodes, document };
+}
+test("each template has one issuer, card image, link and valid defaults", () => {
+  const { run } = app();
+  const ids = Array.from(run("issuers.flatMap(x=>x[1])")).sort((a, b) => a - b);
+  assert.deepEqual(
+    ids,
+    Array.from({ length: run("templates.length") }, (_, i) => i),
+  );
+  for (const i of ids) {
+    assert.ok(existsSync(run("templates[" + i + "][1]") + ".png"));
+    assert.ok(run("official[" + i + "]"));
+    assert.ok(run("validCards([card(" + i + ',1,"0001",date(90))])'));
+    assert.equal(run("updates(card(" + i + ',1,"0001",date(90))).length'), 0);
+  }
+});
+test("partial credit survives completion, undo and demo save without RPC", () => {
+  const { run, storage, calls } = app();
+  run("db[0].items[0].used=3.25;toggle(0,0)");
+  assert.equal(run("db[0].items[0].used"), 10);
+  run("toggle(0,0)");
+  assert.equal(JSON.parse(storage.get("perks-v1"))[0].items[0].used, 3.25);
+  assert.equal(calls.length, 0);
+});
+test("template merge preserves partial usage, hidden status and history", () => {
+  const { run } = app();
+  run(
+    'const c=db[1];c.items.length=2;const b=c.items[1];b.hidden=true;b.history=[{used:11,value:300,end:"2022-06-30"}];const before=JSON.stringify(b);updates(c).forEach(x=>x.apply())',
+  );
+  assert.ok(
+    run(
+      "c.items.length>2 && JSON.stringify(c.items[1])===before && updates(c).length===0",
+    ),
+  );
+});
+test("cloud snapshot and local editing are isolated; writes include expected revision", async () => {
+  const { run, calls, storage } = app();
+  const demoSnapshot = [...storage];
+  await run("loadWallet()");
+  run("db[0].items[0].used=6.5");
+  assert.equal(run("wallet.cards[0].items[0].used"), 0);
+  await run("save()");
+  assert.equal(calls.length, 1);
+  const [[name, args]] = calls;
+  assert.equal(name, "cp_save");
+  assert.equal(args.family, "family");
+  assert.equal(args.expected, 3);
+  assert.equal(args.payload[0].items[0].used, 6.5);
+  assert.equal(run("wallet.revision"), 4);
+  assert.deepEqual([...storage], demoSnapshot);
+});
+for (const mode of ["offline", "conflict", "invalid"])
+  test(mode + " rejects changes and restores the last snapshot", async () => {
+    const { run, api, nodes, document } = app();
+    await run("loadWallet()");
+    const old = run("JSON.stringify(db)");
+    let requests = 0;
+    api.rpc = async () => {
+      requests++;
+      if (mode === "offline") throw Error("offline");
+      return { error: Error("Refresh required") };
+    };
+    run(mode === "invalid" ? 'db[0].num="123456789"' : "db[0].fee=99");
+    await run("save()");
+    assert.equal(requests, mode === "invalid" ? 0 : 1);
+    assert.equal(run("JSON.stringify(db)"), old);
+    assert.equal(run("wallet.revision"), 3);
+    assert.match(nodes.dialog.innerHTML, /保存未确认/);
+    assert.equal(document.body.inert, false);
+  });
+test("invalid cloud payload cannot replace an open wallet", async () => {
+  const { run, remote, alerts } = app();
+  await run("loadWallet()");
+  remote.cards[0].items[0].used = -1;
+  await run("loadWallet()");
+  assert.equal(run("db[0].items[0].used"), 0);
+  assert.match(alerts[0], /格式异常/);
+});
+test("double save sends a single request", async () => {
+  const { run, calls } = app();
+  await run("loadWallet()");
+  await run("Promise.all([save(),save()])");
+  assert.equal(calls.length, 1);
+});
+test("calendar boundaries include DST transitions, leap anniversaries and archived cards", () => {
+  const { run } = app();
+  for (const day of ["2026-03-08", "2026-11-01", "2028-02-29"]) {
+    assert.equal(
+      run('days("' + day + '")-days("' + day.slice(0, 8) + '01")'),
+      Number(day.slice(-2)) - 1,
+    );
+  }
+  assert.equal(run('periodEnd("2027-02-27",99,"2028-02-29")'), "2027-02-27");
+  assert.equal(run('periodEnd("2027-02-28",99,"2028-02-29")'), "2028-02-28");
+  assert.equal(run('endOfPeriod("2027-12-31",12)'), "2027-12-31");
+  assert.equal(
+    run('db[1].archived=true;updatePeriods([db[1]],"2050-01-01")'),
+    false,
+  );
+});
+test("statistics exclude hidden credits, archived cards, passes and spending goals", () => {
+  const { run, nodes } = app();
+  run(`db[0].items=[
+ {value:20,used:5,end:date(1)},
+ {value:90,used:70,hidden:true,end:date(2)},
+ {value:5,used:2,kind:'次',end:date(3)},
+ {value:5000,used:3000,kind:'spend',end:date(4)}
+ ].map(b=>({...b,name:'test'}))
+ db[2].archived=true;person=1;page=4;render()`);
+  assert.ok(nodes.main.innerHTML.includes("$5 / $20"));
+  assert.ok(nodes.main.innerHTML.includes("年费合计 $325"));
+});
+test("rollover saves exactly once when loading an old cloud period", async () => {
+  const { run, remote, calls } = app();
+  Object.assign(remote.cards[0].items[0], { end: "2020-01-31", used: 4 });
+  await run("loadWallet()");
+  assert.equal(calls.length, 1);
+  const item = calls[0][1].payload[0].items[0];
+  assert.equal(item.used, 0);
+  assert.equal(item.history.at(-1).used, 4);
+  remote.cards = calls[0][1].payload;
+  remote.revision = 4;
+  await run("loadWallet()");
+  assert.equal(calls.length, 1);
+});

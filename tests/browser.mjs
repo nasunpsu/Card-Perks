@@ -1,0 +1,72 @@
+import { chromium } from "playwright";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+test("mobile wallet demo, issuer selection, credit edits and SUB", async (t) => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: { width: 375, height: 812 },
+    serviceWorkers: "block",
+  });
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // Serve only local static files and replace project config before boot.
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    const file = url.pathname.slice(1) || "index.html";
+    if (
+      url.hostname !== "wallet.test" ||
+      !/^([\w.-]+\/)?[\w.-]+$/.test(file) ||
+      !existsSync(file)
+    ) {
+      errors.push(url.href);
+      return route.abort();
+    }
+    if (file === "config.js")
+      return route.fulfill({
+        contentType: "application/javascript",
+        body: "const cloudConfig={}",
+      });
+    return route.fulfill({ path: file });
+  });
+  await page.goto("https://wallet.test/");
+  await page.click(".add");
+  assert.ok(await page.isDisabled("[name=t]"));
+  await page.selectOption("dialog select:not([name])", "0");
+  await page.selectOption("[name=t]", "1");
+  assert.equal(await page.inputValue("[name=fee]"), "895");
+  await page.fill("[name=num]", "0123");
+  await page.click("dialog .save");
+  await page.locator(".cards button").last().click();
+  await page.locator("dialog .grow").first().click();
+  await page.fill("[name=used]", "4.25");
+  await page.click("dialog .save");
+  await page.reload();
+  await page.locator("nav button").nth(1).click();
+  assert.equal(await page.locator(".cards button").count(), 4);
+  await page.locator(".cards button").last().click();
+  await page.locator("dialog .grow").first().click();
+  assert.equal(await page.inputValue("[name=used]"), "4.25");
+  await page.click(".close");
+  await page.locator("nav button").nth(3).click();
+  await page.locator("main button").first().click();
+  await page.fill("[name=spent]", "4900");
+  await page.click("dialog .save");
+  assert.match(await page.innerText("main"), /98%/);
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (let i = 0; i < 5; i++) {
+      await page.locator("nav button").nth(i).click();
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+    }
+  }
+  assert.deepEqual(errors, []);
+});
