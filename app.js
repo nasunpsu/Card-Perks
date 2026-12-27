@@ -259,25 +259,24 @@ function render() {
       )
       .join("") +
     "</div>";
-  let cardGrid =
-    '<div class="cards">' +
-    cards
-      .map(
-        (c) =>
-          '<button class="panel pad" onclick="detail(' +
-          id(c) +
-          ')">' +
-          img(c, "full") +
-          "<b>" +
-          title(c) +
-          "</b><small>" +
-          label(c) +
-          " · 续费 " +
-          c.renew +
-          "</small></button>",
-      )
-      .join("") +
-    "</div>";
+  const cardGrid = issuers
+    .map(([bank, ids]) => {
+      const group = cards.filter((c) => ids.includes(c.t));
+      if (!group.length) return "";
+      const tiles = group
+        .map(
+          (c) => `<button class="panel pad" onclick="detail(${id(c)})">
+            ${img(c, "full")}<b>${title(c)}</b>
+            <small>${label(c)} · 续费 ${c.renew}</small>
+          </button>`,
+        )
+        .join("");
+      return `<section class="issuer-group" aria-label="${bank}">
+        <div class="line"><h3>${bank}</h3><small>${group.length} 张</small></div>
+        <div class="cards">${tiles}</div>
+      </section>`;
+    })
+    .join("");
   $("main").innerHTML =
     [
       hero +
