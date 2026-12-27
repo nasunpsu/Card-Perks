@@ -160,6 +160,12 @@ function bonus(c) {
     "%</b></div></button>"
   );
 }
+let hideUsed = localStorage.getItem("perks-hide-used") === "1";
+function changeUsedFilter(enabled) {
+  hideUsed = enabled;
+  localStorage.setItem("perks-hide-used", enabled ? "1" : "0");
+  render();
+}
 function render() {
   let cards = db.filter((c) => !c.archived && (!person || c.p === person)),
     items = cards
@@ -294,9 +300,11 @@ function render() {
               : "",
           )
           .join(""),
-      heading("当期福利") + benefits(items),
+      `<div class="line"><h2>当期福利</h2><label class="used-filter"><input type="checkbox" id="hide-used" onchange="changeUsedFilter(this.checked)" ${hideUsed ? "checked" : ""}>隐藏已用完</label></div>` +
+        benefits(hideUsed ? items.filter(({ b }) => b.used < b.value) : items),
       heading("开卡奖励 · SUB") + subs,
       hero +
+        `<button class="backup-entry row" onclick="backupMenu()">备份与恢复 <small>JSON　›</small></button>` +
         heading("福利使用率") +
         '<div class="panel pad">' +
         money(total) +

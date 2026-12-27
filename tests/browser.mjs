@@ -68,5 +68,30 @@ test("mobile wallet demo, issuer selection, credit edits and SUB", async (t) => 
       );
     }
   }
+  const downloadPromise = page.waitForEvent("download");
+  await page.click(".backup-entry");
+  await page.click("dialog .save");
+  const backup = await (await downloadPromise).path();
+  await page.click(".close");
+  await page.locator("nav button").nth(2).click();
+  await page.check("#hide-used");
+  await page.reload();
+  await page.locator("nav button").nth(2).click();
+  assert.ok(await page.isChecked("#hide-used"));
+  assert.equal(await page.locator(".tick.done").count(), 0);
+  await page.locator(".tick").first().click();
+  await page.locator("nav button").nth(4).click();
+  await page.click(".backup-entry");
+  await page.setInputFiles("#restoreFile", {
+    name: "backup.json",
+    mimeType: "application/json",
+    buffer: await (await import("node:fs/promises")).readFile(backup),
+  });
+  assert.ok(await page.isDisabled("#replace"));
+  await page.click("#snapshot");
+  await page.check("#ack");
+  await page.click("#replace");
+  await page.getByText("已恢复", { exact: true }).waitFor();
+  assert.equal(await page.locator(".cards button").count(), 4);
   assert.deepEqual(errors, []);
 });

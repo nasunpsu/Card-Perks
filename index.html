@@ -384,6 +384,31 @@
         background: #615ade;
       }
     }
+    .used-filter {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 44px;
+      font-size: 14px;
+    }
+    .used-filter input {
+      width: 19px;
+      height: 19px;
+      margin: 0;
+      accent-color: #5852df;
+    }
+    .backup-entry {
+      justify-content: space-between;
+      border-bottom: 1px solid #8883;
+      font-weight: 600;
+    }
+    .backup-entry small {
+      margin: 0;
+    }
+    dialog .save:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
   </style>
   <header></header>
   <main></main>
@@ -391,6 +416,8 @@
   <dialog></dialog>
   <script src="config.js"></script>
   <script src="periods.js"></script>
+  <script src="storage.js"></script>
+  <script src="backup.js"></script>
   <script src="cloud.js"></script>
   <script src="catalog.js"></script>
   <script src="app.js"></script>

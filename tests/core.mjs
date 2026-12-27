@@ -27,6 +27,7 @@ function app() {
   const context = vm.createContext({
     document,
     structuredClone,
+    TextEncoder,
     setInterval() {},
     cloudConfig: {},
     alert: (m) => alerts.push(m),
@@ -36,7 +37,14 @@ function app() {
     },
   });
   const run = (source) => vm.runInContext(source, context);
-  for (const file of ["periods.js", "cloud.js", "catalog.js", "app.js"])
+  for (const file of [
+    "periods.js",
+    "storage.js",
+    "backup.js",
+    "cloud.js",
+    "catalog.js",
+    "app.js",
+  ])
     vm.runInContext(readFileSync(file, "utf8"), context, { filename: file });
   const remote = {
     owner_id: "family",
@@ -184,4 +192,58 @@ test("rollover saves exactly once when loading an old cloud period", async () =>
   remote.revision = 4;
   await run("loadWallet()");
   assert.equal(calls.length, 1);
+});
+test("backup roundtrip includes every template, history, archived cards and SUB", () => {
+  const { run } = app();
+  run(
+    'db.push(...templates.map((_,i)=>card(i,1,"0001",date(300))));db[0].archived=true;db[0].items[0].history=[{used:4,value:10,end:"2024-02-29"}]',
+  );
+  assert.ok(
+    run(
+      "JSON.stringify(parseWallet(exportWallet()).cards)===JSON.stringify(db)",
+    ),
+  );
+});
+test("backup rejects invalid values, unsupported versions and mixed scopes", () => {
+  const { run } = app();
+  for (const change of [
+    "x.version=2",
+    'x.scope="family"',
+    'x.cards[0].renew="2026-02-30"',
+    "x.cards[0].items[0].used=1000",
+    'x.cards[0].num="00000000"',
+    "x.cards[0].tier={}",
+    'x.cards[0].items[0].hidden="false"',
+  ]) {
+    assert.throws(() =>
+      run(
+        "(()=>{const x=JSON.parse(exportWallet());" +
+          change +
+          ";parseWallet(JSON.stringify(x))})()",
+      ),
+    );
+  }
+  assert.throws(() => run('parseWallet("{")'));
+  assert.throws(() => run('parseWallet("x".repeat(2000001))'));
+});
+test("conflicting restore preserves wallet; successful retry uses current revision", async () => {
+  const { run, api } = app();
+  await run("loadWallet()");
+  const previous = run("JSON.stringify(db)");
+  api.rpc = async () => ({ error: Error("Refresh required") });
+  await assert.rejects(run("replaceWallet(db.slice(1),wallet)"));
+  assert.equal(run("JSON.stringify(db)"), previous);
+  assert.equal(run("wallet.revision"), 3);
+  api.rpc = async () => ({ data: 4 });
+  await run("replaceWallet(db.slice(1),wallet)");
+  assert.ok(run("db.length===2&&wallet.cards.length===2&&wallet.revision===4"));
+});
+test("hide completed keeps partial credits visible and leaves totals unchanged", () => {
+  const { run, nodes, storage } = app();
+  run("page=2;changeUsedFilter(true)");
+  assert.equal(storage.get("perks-hide-used"), "1");
+  assert.ok(!nodes.main.innerHTML.includes("撤销使用"));
+  assert.ok(nodes.main.innerHTML.includes("Hotel Credit"));
+  run("changeUsedFilter(false)");
+  assert.ok(nodes.main.innerHTML.includes("撤销使用"));
 });
