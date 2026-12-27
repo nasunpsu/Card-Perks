@@ -561,6 +561,7 @@ function benefit(i, j) {
           v.cycle === 1 &&
           v.value === (v.end.slice(5, 7) === "12" ? 35 : 15);
 
+      if (b.allocation && b.end === v.end) v.allocation = b.allocation;
       if (b.history) v.history = b.history;
       c.items[j ?? c.items.length] = v;
     },

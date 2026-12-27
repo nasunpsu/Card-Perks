@@ -36,9 +36,11 @@ function updatePeriods(cards, today) {
           end: b.end,
           used: b.used,
           value: b.value,
+          ...(b.allocation ? { allocation: b.allocation } : {}),
           ...(b.entries ? { entries: b.entries } : {}),
         });
         delete b.entries;
+        delete b.allocation;
         b.used = 0;
         delete b.before;
       }

@@ -83,6 +83,17 @@ test("mobile wallet demo, issuer selection, credit edits and SUB", async (t) => 
   await page.click("dialog form > .save:last-child");
   assert.match(await annualCard.innerText(), /降级/);
   assert.match(await annualCard.innerText(), /−\$100/);
+  await page.click(".legacy-summary");
+  const picks = page.locator('dialog select[name^="pick"]');
+  assert.ok((await picks.count()) >= 2);
+  await picks.first().selectOption("0");
+  await page.click("dialog form > .save:last-child");
+  await page.reload();
+  await page.locator("nav button").nth(4).click();
+  await page.click(".legacy-summary");
+  assert.equal(await picks.first().inputValue(), "0");
+  assert.equal(await picks.last().inputValue(), "-1");
+  await page.click(".close");
   const downloadPromise = page.waitForEvent("download");
   await page.click(".backup-entry");
   await page.click("dialog .save");

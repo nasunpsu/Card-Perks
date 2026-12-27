@@ -282,7 +282,7 @@ test("renewal date splits a single monthly benefit, supports zero value and inde
 test("v1 is undated until confirmed; no duplicate usage; rollover preserves values", () => {
   const { run } = app();
   run(`const x=JSON.parse(exportWallet());x.version=1;db=parseWallet(JSON.stringify(x)).cards
- const c=db[1],b=c.items[1], y=feeYear(c)`);
+ const c=db[1],b=c.items[1], y=feeYear(c);b.hidden=true`);
   assert.equal(run("annualReport(c,y).actual"), 0);
   assert.equal(run("annualReport(c,y).pending"), 1);
   run(
@@ -341,4 +341,39 @@ test("quarter dates, manual overrides, per-card activation and backup", () => {
   assert.match(run("quarterPanel(db)"), /local/);
   run("updatePeriods(db,date(100))");
   assert.ok(run("!db[0].items[0].enrolled&&!db[0].items[0].customCategories"));
+});
+test("undated credits use the whole period, replace estimates and survive rollover", () => {
+  const { run } = app();
+  run(`const c=card(1,1,"0123","2024-04-15"),b=c.items[1];db=[c];c.items=[b];
+ Object.assign(b,{cycle:6,end:"2023-12-31",used:100,value:300});`);
+  assert.equal(run("annualReport(c,2023).actual"), 100);
+  assert.equal(run("annualReport(c,2023).rows[0].e.day"), "");
+  run(
+    'postEntry(c,b,{day:"2023-09-10",amount:60,actual:25,note:""},undefined,b)',
+  );
+  assert.equal(run("annualReport(c,2023).actual"), 65);
+  assert.equal(run("b.used"), 100);
+  run("b.hidden=true");
+  assert.equal(run("annualReport(c,2023).actual"), 25);
+  run(
+    'b.allocation={year:2023,boundary:"04-15",end:b.end};updatePeriods(db,"2024-01-01");db=parseWallet(exportWallet()).cards',
+  );
+  assert.equal(run("annualReport(db[0],2023).actual"), 65);
+  assert.equal(run("db[0].items[0].allocation"), undefined);
+  run("db[0].items[0].history[0].allocation.year=0");
+  assert.equal(run("annualReport(db[0],2023).actual"), 25);
+});
+test("cross-year gaps await selection; fee boundary edits invalidate assignment", () => {
+  const { run } = app();
+  run(`const c=card(1,1,"0123","2024-04-15"),b=c.items[1];db=[c];c.items=[b];
+ Object.assign(b,{cycle:6,end:"2023-06-30",used:100,value:300});`);
+  assert.equal(run("annualReport(c,2023).pending"), 1);
+  assert.equal(run("annualReport(c,2023).actual"), 0);
+  run('b.allocation={year:2022,boundary:"04-15",end:b.end}');
+  assert.equal(run("annualReport(c,2022).actual"), 100);
+  assert.equal(run("annualReport(c,2023).actual"), 0);
+  run('c.renew="2024-03-01"');
+  assert.equal(run("annualReport(c,2022).actual"), 0);
+  run('b.allocation.year="invalid"');
+  assert.equal(run("validCards(db)"), false);
 });

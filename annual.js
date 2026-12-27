@@ -28,7 +28,16 @@ function annualReport(c, y = feeYear(c)) {
   c.items.forEach((b, j) => {
     if (spending(b)) return;
     for (const p of periodsOf(b)) {
-      if (undated(p) > 0) pending++;
+      const legacy = legacyCredit(c, b, p);
+      if (undated(p) > 0 && legacy?.year === undefined) pending++;
+      if (legacy?.year === y) {
+        actual += cents(legacy.amount);
+        rows.push({
+          j,
+          b,
+          e: { day: "", amount: legacy.amount, actual: legacy.amount },
+        });
+      }
       for (const e of p.entries || []) {
         if (e.day < start || e.day >= next) continue;
         actual += cents(e.actual);
@@ -70,21 +79,29 @@ function validAnnual(c) {
   return c.items.every((b) =>
     periodsOf(b).every(
       (p) =>
-        p.entries === undefined ||
-        (Array.isArray(p.entries) &&
-          p.entries.every(
-            (e) =>
-              record(e) &&
-              typeof e.day === "string" &&
-              /^\d{4}-\d\d-\d\d$/.test(e.day) &&
-              Number.isFinite(Date.parse(e.day)) &&
-              new Date(e.day).toISOString().slice(0, 10) === e.day &&
-              positive(e.amount) &&
-              cents(e.amount) > 0 &&
-              positive(e.actual) &&
-              typeof e.note === "string",
-          ) &&
-          undated(p) >= 0),
+        (p.allocation === undefined ||
+          (record(p.allocation) &&
+            Number.isInteger(p.allocation.year) &&
+            (p.allocation.year === 0 ||
+              (p.allocation.year >= 1000 && p.allocation.year <= 9999)) &&
+            typeof p.allocation.boundary === "string" &&
+            /^\d\d-\d\d$/.test(p.allocation.boundary) &&
+            p.allocation.end === p.end)) &&
+        (p.entries === undefined ||
+          (Array.isArray(p.entries) &&
+            p.entries.every(
+              (e) =>
+                record(e) &&
+                typeof e.day === "string" &&
+                /^\d{4}-\d\d-\d\d$/.test(e.day) &&
+                Number.isFinite(Date.parse(e.day)) &&
+                new Date(e.day).toISOString().slice(0, 10) === e.day &&
+                positive(e.amount) &&
+                cents(e.amount) > 0 &&
+                positive(e.actual) &&
+                typeof e.note === "string",
+            ) &&
+            undated(p) >= 0)),
     ),
   );
 }
@@ -113,6 +130,7 @@ function postEntry(c, b, e, original, allocating = false) {
   if (!periodsOf(b).includes(target)) (b.history ??= []).push(target);
   target.used = next / 100;
   (target.entries ??= []).push(e);
+  if (!undated(target)) delete target.allocation;
   delete target.before;
 }
 function removeEntry(p, e) {
@@ -124,7 +142,10 @@ function quickUse(b) {
   if (b.used === b.value) {
     const last = b.entries?.at(-1);
     if (last) removeEntry(b, last);
-    else b.used = b.before || 0;
+    else {
+      b.used = b.before || 0;
+      if (!b.used) delete b.allocation;
+    }
   } else {
     const amount = (cents(b.value) - cents(b.used)) / 100;
     (b.entries ??= []).push({
@@ -150,6 +171,7 @@ function annualList(cards) {
   const overview = `<section class="hero"><small>各卡当前持卡年 · 合计净收益</small><strong>${netText({ net })}</strong><span>实际价值 ${money(total)}　·　年费 ${money(total - net)}</span></section>`;
   return (
     overview +
+    legacySummary(cards) +
     "<h2>持卡年度净收益</h2><small>按每张卡的续费日划分 · 从净收益最低开始</small>" +
     reports
       .map(
@@ -161,7 +183,7 @@ function annualList(cards) {
  <b class="${r.net < 0 ? "loss" : "gain"}">${netText(r)}</b></div>
  <small>${r.start} — ${r.end}</small>
  <div class="line"><span>实际价值 ${money(r.actual)}</span><span>年费${r.estimated ? " (估)" : ""} ${money(r.fee)}</span></div>
- <small>${r.rate === null ? "无年费" : "回收率 " + r.rate + "%"} · ${choices[c.years?.[feeYear(c)]?.choice ?? 0]} ${r.pending ? " · " + r.pending + " 期未注明日期" : ""} ›</small></button>`,
+ <small>${r.rate === null ? "无年费" : "回收率 " + r.rate + "%"} · ${choices[c.years?.[feeYear(c)]?.choice ?? 0]} ${r.pending ? " · " + r.pending + " 期待确认" : ""} ›</small></button>`,
       )
       .join("") +
     "<small>只计有日期的实际价值，含已隐藏福利的已用记录。消费目标和 SUB 不计入。年费默认采用卡片设置，可按年修改。</small>"
@@ -186,9 +208,9 @@ function reviewYear(i, y = feeYear(db[i])) {
  <small>上年度净收益 ${netText(prev)} · 决策 ${choices[c.years?.[y]?.choice ?? 0]}</small>
  <p>${escapeText(c.years?.[y]?.note || "")}</p>
  <button class="save" onclick="editYear(${i},${y})">记录实付年费与续卡决定</button>
- <h3>收益明细</h3>${r.rows.map(({ b, j, e }) => `<button class="row" onclick="ledger(${i},${j})"><div class="grow">${escapeText(b.name)}<small>${e.day} · 使用 ${amountText(b, e.amount)}</small></div>${money(e.actual)} ›</button>`).join("") || "<small>本年度暂无已确认记录</small>"}
+ <h3>收益明细</h3>${r.rows.map(({ b, j, e }) => `<button class="row" onclick="ledger(${i},${j})"><div class="grow">${escapeText(b.name)}<small>${e.day || "日期未知 · 按面值计入"} · 使用 ${amountText(b, e.amount)}</small></div>${money(e.actual)} ›</button>`).join("") || "<small>本年度暂无已确认记录</small>"}
  <button class="save" onclick="chooseBenefit(${i})">＋ 记录或补录福利</button>
- ${pending ? "<h3>待补日期 · 所有年度</h3>" + pending : ""}`,
+ ${pending ? "<h3>日期未知 · 含已归属及排除项</h3>" + pending : ""}`,
   );
 }
 function editYear(i, y) {
@@ -238,14 +260,15 @@ function ledger(i, j) {
       periodsOf(b)
         .map((p, k) => {
           const gap = undated(p);
+          const a = legacyCredit(db[i], b, p);
           return (
             (gap > 0
-              ? `<button class="row" onclick="entryForm(${i},${j},${k},-1)">截至 ${p.end} · ${amountText(b, gap)} · 补日期 ›</button>`
+              ? `<button class="row" onclick="entryForm(${i},${j},${k},-1)">${a?.year ? a.year + " 年度已计入 · " : a?.year === 0 ? "已排除 · " : ""}截至 ${p.end} · ${amountText(b, gap)} · 补日期 ›</button>`
               : "") +
             (p.entries || [])
               .map(
                 (e, n) =>
-                  `<button class="row" onclick="entryForm(${i},${j},${k},${n})"><div class="grow">${e.day} · 使用 ${amountText(b, e.amount)}<small>${escapeText(e.note)}</small></div>实际 ${money(e.actual)} ›</button>`,
+                  `<button class="row" onclick="entryForm(${i},${j},${k},${n})"><div class="grow">${e.day || "日期未知 · 按面值计入"} · 使用 ${amountText(b, e.amount)}<small>${escapeText(e.note)}</small></div>实际 ${money(e.actual)} ›</button>`,
               )
               .join("")
           );
@@ -322,4 +345,101 @@ function snapshotFees(cards) {
     if (!years[y] || years[y].estimated)
       years[y] = { fee: c.fee, choice: 0, note: "", estimated: true };
   }
+}
+
+// Derive only the undated remainder. Recording a real date replaces that share.
+function legacyCredit(c, b, p) {
+  const amount = undated(p);
+  if (amount <= 0 || units(b) || spending(b)) return null;
+  const months = b.cycle;
+  let first;
+  if ([1, 3, 6, 12].includes(months) && endOfPeriod(p.end, months) === p.end) {
+    first = new Date(
+      Date.UTC(+p.end.slice(0, 4), +p.end.slice(5, 7) - months, 1),
+    )
+      .toISOString()
+      .slice(0, 10);
+  }
+  const years = first
+    ? [...new Set([feeYear(c, first), feeYear(c, p.end)])].filter(
+        (y) => y <= feeYear(c),
+      )
+    : [];
+  const automatic =
+    !b.hidden &&
+    first &&
+    first <= date(0) &&
+    feeYear(c, first) === feeYear(c, p.end);
+  const choice = p.allocation;
+  const selected =
+    choice?.boundary === c.renew.slice(5) &&
+    choice.end === p.end &&
+    (choice.year === 0 || years.includes(choice.year))
+      ? choice.year
+      : null;
+  const year = selected ?? (automatic ? years[0] : undefined);
+  return {
+    c,
+    b,
+    p,
+    amount,
+    years,
+    year,
+    selected,
+    first,
+    kind: b.hidden ? "隐藏福利" : automatic ? "自动归属" : "待确认年度",
+  };
+}
+function legacyRows(cards) {
+  return cards.flatMap((c) =>
+    c.items.flatMap((b) =>
+      periodsOf(b)
+        .map((p) => legacyCredit(c, b, p))
+        .filter(Boolean),
+    ),
+  );
+}
+function legacySummary(cards) {
+  const rows = legacyRows(cards);
+  if (!rows.length) return "";
+  const sum = (items) =>
+    money(items.reduce((n, x) => n + cents(x.amount), 0) / 100);
+  const due = rows.filter((x) => x.year === undefined);
+  return `<button class="legacy-summary row panel" onclick="legacyReview()"><div class="grow"><b>旧记录核对 · ${due.length} 项待确认 ›</b><small>全部年度 · 未计入 ${sum(due)}（含隐藏 ${sum(due.filter((x) => x.b.hidden))}）</small><small>日期未知 · 按面值计入 ${sum(rows.filter((x) => x.year))}</small></div></button>`;
+}
+function legacyReview() {
+  const rows = legacyRows(
+    db.filter((c) => !c.archived && (!person || c.p === person)),
+  );
+  let html =
+    "<small>仅处理未注明日期的金额。选择持卡年按面值计入，保留原使用金额。部分使用或折价请在卡片收益明细中补日期。隐藏项请逐项核实。</small>";
+  for (const kind of ["待确认年度", "隐藏福利", "自动归属"]) {
+    const group = rows.filter((x) => x.kind === kind);
+    if (!group.length) continue;
+    html +=
+      "<h3>" +
+      kind +
+      " · " +
+      money(group.reduce((n, x) => n + cents(x.amount), 0) / 100) +
+      "</h3>";
+    for (const x of group) {
+      const { c, b, p, amount, years, selected, first } = x;
+      html += `<label>${escapeText(b.name)} · ${money(amount)}<small>${title(c)} · ${label(c)}<br>福利期 ${first || "起始日未知"} 至 ${p.end}</small><select name="pick${rows.indexOf(x)}">
+ <option value="-1">${kind === "自动归属" ? "自动 · " + anniversary(c.renew, years[0]) + " 起" : "暂不确定 · 待补日期"}</option>
+ ${years.map((y) => `<option value="${y}" ${selected === y ? "selected" : ""}>已使用 · ${anniversary(c.renew, y)} 起</option>`).join("")}
+ <option value="0" ${selected === 0 ? "selected" : ""}>不计收益 · 保留原记录</option></select></label>`;
+    }
+  }
+  form("旧记录核对", html, (v) => {
+    rows.forEach(({ p, c }, i) => {
+      const value = v["pick" + i];
+      if (value === -1) delete p.allocation;
+      else
+        p.allocation = {
+          year: Number(value),
+          boundary: c.renew.slice(5),
+          end: p.end,
+        };
+    });
+  });
 }
