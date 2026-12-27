@@ -1,0 +1,462 @@
+const $ = (s) => document.querySelector(s),
+  modal = $("dialog"),
+  icon = (n) => '<i style="--icon:url(icons/' + n + '.svg)"></i>';
+const templates = [
+  [
+    "Amex Gold",
+    "amex-premier-rewards-gold-card",
+    325,
+    [
+      ["Dining Credit", 10],
+      ["Uber Cash", 10],
+    ],
+  ],
+  [
+    "Amex Platinum",
+    "amex-platinum-card",
+    895,
+    [
+      ["Uber Cash", 15],
+      ["Hotel Credit", 300],
+    ],
+  ],
+  [
+    "Chase Sapphire Preferred",
+    "chase-sapphire-preferred-credit-card",
+    95,
+    [["Hotel Credit", 50]],
+  ],
+];
+const date = (n) => {
+  let d = new Date();
+  d.setDate(d.getDate() + n);
+  return new Date(+d - d.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10);
+};
+const money = (n) => "$" + Number(n.toFixed(2)).toLocaleString("en-US"),
+  days = (d) => Math.round((Date.parse(d) - Date.parse(date(0))) / 86400000),
+  left = (d) =>
+    days(d) < 0 ? "已过期" : days(d) ? "剩 " + days(d) + " 天" : "今天截止";
+function card(t, p, num, renew) {
+  let [name, slug, fee, items] = templates[t];
+  return {
+    t,
+    p,
+    num,
+    renew,
+    fee,
+    items: items.map(([name, value]) => ({ name, value, used: 0, end: renew })),
+  };
+}
+function demo() {
+  let a = card(0, 1, "4281", date(19)),
+    b = card(1, 2, "6025", date(47)),
+    c = card(2, 1, "3190", date(135));
+  a.items[0].end = date(2);
+  a.items[1].used = 10;
+  b.items[0].end = date(4);
+  b.items[1].used = 175;
+  c.items[0].end = date(12);
+  c.sub = { reward: "75,000 UR", goal: 5000, spent: 3250, end: date(32) };
+  return [a, b, c];
+}
+let db = JSON.parse(localStorage.getItem("perks-v1") || "null") || demo(),
+  person = 0,
+  page = 0;
+const title = (c) => templates[c.t][0],
+  id = (c) => db.indexOf(c),
+  img = (c, k = "thumb") =>
+    '<img class="' +
+    k +
+    '" alt="' +
+    title(c) +
+    '" src="' +
+    templates[c.t][1] +
+    '.png">',
+  label = (c) => "P" + c.p + " · •• " + c.num;
+const tabs = ["首页", "卡包", "福利", "SUB", "统计"],
+  icons = ["house", "wallet", "gift", "target", "chart-no-axes-column"];
+function go(n) {
+  page = n;
+  render();
+  scrollTo(0, 0);
+}
+function save() {
+  localStorage.setItem("perks-v1", JSON.stringify(db));
+  modal.close();
+  render();
+}
+function heading(s, n) {
+  return (
+    '<div class="line"><h2>' +
+    s +
+    "</h2>" +
+    (n
+      ? '<button class="more" onclick="go(' +
+        n +
+        ')">查看全部' +
+        icon("chevron-right") +
+        "</button>"
+      : "") +
+    "</div>"
+  );
+}
+function benefits(items) {
+  return (
+    '<section class="panel">' +
+    (items
+      .map(({ c, b }) => {
+        let done = b.used === b.value,
+          k = id(c) + "," + c.items.indexOf(b);
+        return (
+          '<div class="row">' +
+          img(c) +
+          '<button class="grow" onclick="benefit(' +
+          k +
+          ')"><b>' +
+          escapeText(b.name) +
+          "</b><small>" +
+          title(c) +
+          " · " +
+          label(c) +
+          '</small></button><div class="price">' +
+          money(done ? b.value : b.value - b.used) +
+          "<small>" +
+          (done ? "已使用" : left(b.end)) +
+          '</small></div><button aria-label="' +
+          (done ? "撤销使用" : "全部使用") +
+          '" class="tick ' +
+          (done ? "done" : "") +
+          '" onclick="toggle(' +
+          k +
+          ')">' +
+          icon(done ? "circle-check" : "check") +
+          "</button></div>"
+        );
+      })
+      .join("") || '<div class="row">暂无待使用福利</div>') +
+    "</section>"
+  );
+}
+function toggle(i, j) {
+  let b = db[i].items[j];
+  if (b.used === b.value) b.used = b.before || 0;
+  else {
+    b.before = b.used;
+    b.used = b.value;
+  }
+  let d = modal.open ? detailId : null;
+  save();
+  if (d !== null) detail(d);
+}
+let detailId = null;
+function bonus(c) {
+  let s = c.sub;
+  return (
+    '<button class="panel pad" style="width:100%;text-align:left" onclick="sub(' +
+    id(c) +
+    ')"><div class="line"><b>' +
+    escapeText(s.reward) +
+    "</b><span>" +
+    left(s.end) +
+    "</span></div><small>" +
+    title(c) +
+    " · " +
+    label(c) +
+    '</small><progress value="' +
+    s.spent +
+    '" max="' +
+    s.goal +
+    '"></progress><div class="line">' +
+    money(s.spent) +
+    " / " +
+    money(s.goal) +
+    "<b>" +
+    Math.round((s.spent / s.goal) * 100) +
+    "%</b></div></button>"
+  );
+}
+function render() {
+  let cards = db.filter((c) => !person || c.p === person),
+    items = cards
+      .flatMap((c) => c.items.map((b) => ({ b, c })))
+      .sort((a, b) => a.b.end.localeCompare(b.b.end)),
+    pending = items.filter(({ b }) => b.used < b.value && days(b.end) >= 0);
+  let sum = (k) => items.reduce((n, { b }) => n + b[k], 0),
+    total = sum("used"),
+    fees = cards.reduce((n, c) => n + c.fee, 0);
+  $("header").innerHTML =
+    '<div class="brand">' +
+    icon("layers") +
+    'CardPerks</div><div class="seg">' +
+    ["全部家庭", "P1", "P2"]
+      .map(
+        (s, i) =>
+          '<button class="' +
+          (person === i ? "active" : "") +
+          '" onclick="person=' +
+          i +
+          ';render()">' +
+          s +
+          "</button>",
+      )
+      .join("") +
+    '</div><button aria-label="添加信用卡" class="add" onclick="edit()">' +
+    icon("plus") +
+    "</button>";
+  $("nav").innerHTML = tabs
+    .map(
+      (s, i) =>
+        '<button class="' +
+        (page === i ? "selected" : "") +
+        '" onclick="go(' +
+        i +
+        ')">' +
+        icon(icons[i]) +
+        s +
+        "</button>",
+    )
+    .join("");
+  let hero =
+    '<section class="hero"><small>当期已用福利 · USD</small><strong>' +
+    money(total) +
+    "</strong><span>" +
+    cards.length +
+    " 张卡　·　" +
+    pending.length +
+    ' 项待用</span><button aria-label="打开卡包" class="fan" onclick="go(1)">' +
+    cards
+      .slice(0, 3)
+      .reverse()
+      .map((c) => img(c, ""))
+      .join("") +
+    "</button></section>";
+  let subs =
+    cards
+      .filter((c) => c.sub)
+      .map(bonus)
+      .join("") ||
+    '<button class="save" onclick="go(1)">从卡包添加开卡奖励</button>';
+  let renew =
+    '<div class="panel">' +
+    [...cards]
+      .sort((a, b) => a.renew.localeCompare(b.renew))
+      .map(
+        (c) =>
+          '<button class="row" onclick="detail(' +
+          id(c) +
+          ')">' +
+          img(c) +
+          '<div class="grow"><b>' +
+          title(c) +
+          "</b><small>" +
+          label(c) +
+          " · " +
+          c.renew +
+          "</small></div>" +
+          money(c.fee) +
+          "</button>",
+      )
+      .join("") +
+    "</div>";
+  let wallet =
+    '<div class="cards">' +
+    cards
+      .map(
+        (c) =>
+          '<button class="panel pad" onclick="detail(' +
+          id(c) +
+          ')">' +
+          img(c, "full") +
+          "<b>" +
+          title(c) +
+          "</b><small>" +
+          label(c) +
+          " · 续费 " +
+          c.renew +
+          "</small></button>",
+      )
+      .join("") +
+    "</div>";
+  $("main").innerHTML =
+    [
+      hero +
+        '<div class="grid"><div>' +
+        heading("即将到期", 2) +
+        benefits(pending.slice(0, 4)) +
+        "</div><div>" +
+        heading("开卡奖励", 3) +
+        subs +
+        "</div></div>" +
+        heading("下次续费", 1) +
+        renew,
+      heading("我的卡包") + wallet,
+      heading("当期福利") + benefits(items),
+      heading("开卡奖励 · SUB") + subs,
+      hero +
+        heading("福利使用率") +
+        '<div class="panel pad">' +
+        money(total) +
+        " / " +
+        money(sum("value")) +
+        '<progress value="' +
+        total +
+        '" max="' +
+        (sum("value") || 1) +
+        '"></progress>年费合计 ' +
+        money(fees) +
+        "</div>" +
+        renew,
+    ][page] + "<footer>原型 · 示例权益与日期 · 仅保存在本机</footer>";
+}
+function show(name, html) {
+  modal.innerHTML =
+    '<div class="line"><h2>' +
+    name +
+    '</h2><button aria-label="关闭" class="close" onclick="modal.close()">' +
+    icon("x") +
+    "</button></div>" +
+    html;
+  if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
+}
+function detail(i) {
+  detailId = i;
+  let c = db[i];
+  show(
+    title(c),
+    img(c, "full") +
+      '<div class="line">' +
+      label(c) +
+      '<button class="more" onclick="edit(' +
+      i +
+      ')">编辑卡片</button></div><p>Renewal　' +
+      c.renew +
+      "　·　年费 " +
+      money(c.fee) +
+      '</p><a target="_blank" rel="noopener noreferrer" href="https://www.uscreditcardguide.com/' +
+      templates[c.t][1] +
+      '/">北美信用卡指南 ' +
+      icon("arrow-up-right") +
+      "</a><h3>当期福利</h3>" +
+      benefits(c.items.map((b) => ({ b, c }))) +
+      '<button class="save" onclick="benefit(' +
+      i +
+      ')">添加福利</button>' +
+      (c.sub
+        ? bonus(c)
+        : '<button class="more" onclick="sub(' +
+          i +
+          ')">添加开卡奖励</button>'),
+  );
+}
+const escapeText = (v) =>
+  String(v)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll('"', "&quot;");
+function field(
+  key,
+  name,
+  value = "",
+  type = "number",
+  extra = 'min="0" step=".01"',
+) {
+  return (
+    "<label>" +
+    name +
+    '<input required type="' +
+    type +
+    '" name="' +
+    key +
+    '" value="' +
+    escapeText(value) +
+    '" ' +
+    (type === "number"
+      ? extra
+      : type === "text"
+        ? 'maxlength="42" pattern=".*\\S.*"'
+        : extra === "digits"
+          ? 'pattern="[0-9]{4}" maxlength="4"'
+          : "") +
+    "></label>"
+  );
+}
+function form(name, html, fn) {
+  show(name, "<form>" + html + '<button class="save">保存</button></form>');
+  $("form").onsubmit = (e) => {
+    e.preventDefault();
+    let v = Object.fromEntries(new FormData(e.target));
+    for (let el of e.target.querySelectorAll("[type=number],select"))
+      v[el.name] = +v[el.name];
+    fn(v);
+    save();
+  };
+}
+function edit(i) {
+  let c = db[i] || card(0, person || 1, "", date(365));
+  form(
+    "信用卡",
+    (!db[i]
+      ? '<label>卡片模板<select name="t" onchange="this.form.fee.value=templates[this.value][2]">' +
+        templates
+          .map(([name], j) => '<option value="' + j + '">' + name + "</option>")
+          .join("") +
+        "</select></label>"
+      : "") +
+      '持卡人<select name="p"><option value="1">P1</option><option value="2" ' +
+      (c.p === 2 ? "selected" : "") +
+      ">P2</option></select>" +
+      field("num", "卡号后四位", c.num, "tel", "digits") +
+      field("renew", "下次续费", c.renew, "date") +
+      field("fee", "年费 USD", c.fee),
+    (v) => {
+      if (db[i]) Object.assign(c, v);
+      else db.push({ ...card(v.t, v.p, v.num, v.renew), ...v });
+      if (person) person = v.p;
+      page = 1;
+    },
+  );
+}
+function benefit(i, j) {
+  let c = db[i],
+    b = c.items[j] || { name: "", value: 10, used: 0, end: date(30) };
+  form(
+    "记录福利",
+    field("name", "福利名称", b.name, "text") +
+      field("end", "截止日期", b.end, "date") +
+      field(
+        "value",
+        "额度 USD",
+        b.value,
+        "number",
+        'min=".01" step=".01" oninput="this.form.used.max=this.value"',
+      ) +
+      field(
+        "used",
+        "已使用 USD",
+        b.used,
+        "number",
+        'min="0" step=".01" max="' + b.value + '"',
+      ),
+    (v) => {
+      c.items[j ?? c.items.length] = v;
+    },
+  );
+}
+function sub(i) {
+  let c = db[i],
+    s = c.sub || { reward: "", goal: 4000, spent: 0, end: date(90) };
+  form(
+    "开卡奖励",
+    field("reward", "奖励", s.reward, "text") +
+      field("goal", "消费目标 USD", s.goal, "number", 'min=".01" step=".01"') +
+      field("spent", "累计消费 USD", s.spent) +
+      field("end", "截止日期", s.end, "date"),
+    (v) => {
+      c.sub = v;
+    },
+  );
+}
+render();

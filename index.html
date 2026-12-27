@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><meta name="apple-mobile-web-app-capable" content="yes" /><title>
+    CardPerks · 家庭卡包
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      background: #f4f5f8;
+      color: #181e2b;
+      font:
+        15px -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+      padding: 0 18px 120px;
+      max-width: 990px;
+    }
+    button,
+    a,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+    }
+    button,
+    a {
+      border: none;
+      background: none;
+      padding: 0;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button:active {
+      opacity: 0.65;
+    }
+    header,
+    .row,
+    nav,
+    .line,
+    .seg,
+    .brand,
+    .more {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header,
+    .line {
+      justify-content: space-between;
+    }
+    header {
+      padding: 28px 0 20px;
+    }
+    .brand {
+      font-size: 24px;
+      font-weight: 760;
+      letter-spacing: -1px;
+      gap: 8px;
+    }
+    i {
+      display: inline-block;
+      width: 22px;
+      height: 22px;
+      background: currentColor;
+      mask: var(--icon) center/contain no-repeat;
+      vertical-align: middle;
+    }
+    .brand i,
+    .add,
+    .close,
+    .tick {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #182333;
+      color: white;
+    }
+    .brand i {
+      mask: var(--icon) center/contain no-repeat;
+      background: #5654dd;
+      border-radius: 0;
+      width: 30px;
+    }
+    .seg {
+      background: #e7e9ef;
+      border-radius: 14px;
+      padding: 4px;
+      gap: 0;
+    }
+    .seg button {
+      flex: 1;
+      padding: 8px 18px;
+      border-radius: 11px;
+      white-space: nowrap;
+      font-size: 14px;
+    }
+    .active {
+      background: white;
+      box-shadow: 0 1px 5px #17284320;
+      font-weight: 600;
+    }
+    .hero {
+      margin-top: 18px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 25px;
+      background:
+        radial-gradient(ellipse at 84% 140%, #9581fe, transparent 60%),
+        linear-gradient(112deg, #191935, #413c90);
+      color: white;
+      padding: 30px;
+      box-shadow: 0 10px 23px #30247320;
+    }
+    .hero small {
+      color: #dddafa;
+    }
+    .hero strong {
+      display: block;
+      font-size: 44px;
+      letter-spacing: -1.6px;
+      margin: 8px 0 24px;
+    }
+    .fan img {
+      position: absolute;
+      width: 245px;
+      right: 7%;
+      top: 30%;
+      transform: rotate(10deg);
+      border-radius: 5%;
+      box-shadow: 0 6px 18px #1116;
+    }
+    .fan img:first-child {
+      transform: translate(-52%, -13%) rotate(-14deg);
+    }
+    .fan img:nth-child(2) {
+      transform: translate(-25%, -10%) rotate(-3deg);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 24px;
+    }
+    h2 {
+      font-size: 20px;
+      margin: 26px 0 13px;
+    }
+    .more,
+    a {
+      color: #5755d9;
+      font-size: 14px;
+      gap: 1px;
+    }
+    .more i {
+      width: 16px;
+    }
+    .panel,
+    dialog {
+      background: white;
+      border-radius: 21px;
+      padding: 0 18px;
+      box-shadow: 0 2px 8px #16213c06;
+    }
+    .row {
+      padding: 18px 0;
+      text-align: left;
+      width: 100%;
+    }
+    .row + .row {
+      border-top: 1px solid #8882;
+    }
+    .grow {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      text-align: left;
+    }
+    small {
+      display: block;
+      color: #727789;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-top: 4px;
+    }
+    .thumb {
+      width: 60px;
+      border-radius: 5px;
+    }
+    .tick,
+    .close {
+      background: #eeedff;
+      color: #5852db;
+    }
+    .tick.done {
+      background: #dbf8ed;
+      color: #008762;
+    }
+    .tick i {
+      width: 18px;
+    }
+    .price {
+      text-align: right;
+      font-weight: 650;
+    }
+    .price small {
+      font-weight: 500;
+      color: #be5d24;
+    }
+    nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(100%, 630px);
+      background: #ffffffed;
+      backdrop-filter: blur(20px);
+      padding: 12px 8px calc(12px + env(safe-area-inset-bottom));
+      box-shadow: 0 -4px 30px #1326550b;
+      border-radius: 24px 24px 0 0;
+      z-index: 2;
+    }
+    nav button {
+      flex: 1;
+      color: #787e8d;
+      font-size: 12px;
+    }
+    nav i {
+      display: block;
+      margin: 0 auto 5px;
+    }
+    .selected {
+      color: #564fe0;
+      font-weight: bold;
+    }
+    .pad {
+      padding: 18px;
+      margin-bottom: 12px;
+    }
+    progress {
+      width: 100%;
+      accent-color: #635bf3;
+      height: 12px;
+      margin: 14px 0 6px;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+      gap: 14px;
+    }
+    .full {
+      width: 100%;
+      display: block;
+      max-width: 350px;
+      margin: 0 auto 14px;
+      border-radius: 5%;
+    }
+    dialog {
+      width: min(95%, 440px);
+      border: none;
+      padding: 20px;
+      color: inherit;
+      max-height: 90dvh;
+    }
+    dialog::backdrop {
+      background: #10172e66;
+      backdrop-filter: blur(6px);
+    }
+    dialog h2 {
+      margin: 0;
+    }
+    dialog > .line {
+      margin-bottom: 16px;
+    }
+    input,
+    select,
+    .save {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #aaa6;
+      background: transparent;
+      margin: 6px 0 14px;
+      font-size: 16px;
+    }
+    .save {
+      background: #5852df;
+      color: white;
+      border: none;
+      margin-top: 18px;
+    }
+    footer {
+      text-align: center;
+      color: #828698;
+      font-size: 12px;
+      margin: 25px auto;
+    }
+    @media (max-width: 760px) {
+      .grid {
+        display: block;
+      }
+      header {
+        padding: 18px 0 0;
+        flex-wrap: wrap;
+      }
+      .seg {
+        order: 3;
+        width: 100%;
+      }
+      .hero {
+        padding: 22px 18px;
+      }
+      .hero strong {
+        font-size: 35px;
+      }
+      .fan img {
+        width: 42%;
+        right: -8%;
+        top: 36%;
+      }
+      .fan img:first-child {
+        transform: translate(-24%, -12%) rotate(-14deg);
+      }
+      .fan img:nth-child(2) {
+        transform: translate(-11%, -9%) rotate(-3deg);
+      }
+      .panel {
+        padding: 0 13px;
+      }
+      .pad {
+        padding: 16px;
+      }
+      .row {
+        gap: 9px;
+      }
+      .thumb {
+        width: 49px;
+      }
+      .row small {
+        font-size: 11px;
+      }
+      .row {
+        font-size: 14px;
+      }
+    }
+    @media (prefers-color-scheme: dark) {
+      body {
+        background: #101117;
+        color: #fafafa;
+      }
+      .panel,
+      dialog,
+      nav,
+      .active,
+      option {
+        background: #22242f;
+      }
+      .seg {
+        background: #30323d;
+      }
+      small,
+      nav button {
+        color: #acafc1;
+      }
+      .selected,
+      .more,
+      a {
+        color: #afaaff;
+      }
+      .price small {
+        color: #ffad80;
+      }
+      .add {
+        background: #615ade;
+      }
+    }
+  </style>
+  <header></header>
+  <main></main>
+  <nav></nav>
+  <dialog></dialog>
+  <script src="app.js"></script>
+</html>
