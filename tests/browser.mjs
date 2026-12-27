@@ -41,14 +41,14 @@ test("mobile wallet demo, issuer selection, credit edits and SUB", async (t) => 
   assert.equal(await page.inputValue("[name=fee]"), "895");
   await page.fill("[name=num]", "0123");
   await page.click("dialog form > .save:last-child");
-  await page.locator(".cards button").last().click();
+  await page.locator(".cards button").filter({ hasText: "0123" }).click();
   await page.locator("dialog .grow").first().click();
   await page.fill("[name=used]", "4.25");
   await page.click("dialog form > .save:last-child");
   await page.reload();
   await page.locator("nav button").nth(1).click();
   assert.equal(await page.locator(".cards button").count(), 4);
-  await page.locator(".cards button").last().click();
+  await page.locator(".cards button").filter({ hasText: "0123" }).click();
   await page.locator("dialog .grow").first().click();
   assert.equal(await page.inputValue("[name=used]"), "4.25");
   await page.click(".close");
