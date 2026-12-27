@@ -398,29 +398,43 @@ function form(name, html, fn) {
   $("form").onsubmit = (e) => {
     e.preventDefault();
     let v = Object.fromEntries(new FormData(e.target));
-    for (let el of e.target.querySelectorAll("[type=number],select"))
+    for (let el of e.target.querySelectorAll("[type=number],select[name]"))
       v[el.name] = +v[el.name];
     fn(v);
     save();
   };
 }
+const issuers = [
+  ["American Express", [0, 1, 3, 4]],
+  ["Chase", [2, 5, 6, 7, 8, 9, 10, 11]],
+  ["Bank of America", [13, 14, 15]],
+  ["Bilt", [12]],
+];
+function issuerPicker() {
+  return `<label>发卡银行 / 品牌<select required onchange="selectIssuer(this)">
+ <option value="" disabled selected>请选择银行</option>
+ ${issuers.map(([name, ids], i) => `<option value="${i}">${name} · ${ids.length} 张</option>`).join("")}
+ </select></label>
+ <label>卡片模板<select name="t" required disabled onchange="this.form.fee.value=templates[this.value][2]"><option>请先选择银行</option></select></label>`;
+}
+function selectIssuer(select) {
+  const ids = issuers[select.value][1],
+    { t, fee } = select.form.elements;
+  t.replaceChildren(...ids.map((id) => new Option(templates[id][0], id)));
+  t.disabled = false;
+  fee.value = templates[t.value][2];
+}
 function edit(i) {
   let c = db[i] || card(0, person || 1, "", date(365));
   form(
-    "信用卡",
-    (!db[i]
-      ? '<label>卡片模板<select name="t" onchange="this.form.fee.value=templates[this.value][2]">' +
-        templates
-          .map(([name], j) => '<option value="' + j + '">' + name + "</option>")
-          .join("") +
-        "</select></label>"
-      : "") +
+    db[i] ? "编辑信用卡" : "添加信用卡",
+    (!db[i] ? issuerPicker() : "") +
       '持卡人<select name="p"><option value="1">P1</option><option value="2" ' +
       (c.p === 2 ? "selected" : "") +
       ">P2</option></select>" +
       field("num", "卡号后四位", c.num, "tel", "digits") +
       field("renew", "下次续费", c.renew, "date") +
-      field("fee", "年费 USD", c.fee),
+      field("fee", "年费 USD", db[i] ? c.fee : ""),
     (v) => {
       if (db[i]) {
         Object.assign(c, v);
