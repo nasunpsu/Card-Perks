@@ -1,9 +1,13 @@
 # CardPerks
 
-家庭信用卡管理交互原型。运行 `python3 -m http.server 8080`，访问 http://localhost:8080 。
+家庭信用卡管理交互原型。先运行 `npm ci` 和 `npm run build`，再运行 `python3 -m http.server 8080`，访问 http://localhost:8080 。
 
 在首页勾选福利，点福利名称调整已用金额和截止日期。在卡包点卡面编辑续费日、打开指南或添加 SUB。新卡默认以续费日作为示例福利截止日，请按实际条款调整。
 
-数据使用当前浏览器的 localStorage（perks-v1）。示例数据仅供体验。没有登录、同步、自动重置或后台提醒。请勿录入敏感资料。
+Demo 使用当前浏览器的 localStorage（perks-v1）。点左上角登录，创建家庭或接受邀请。云端卡包按家庭保存到 Supabase，打开页面或手动刷新时拉取，保存时检查版本冲突。每个账号只能加入一个家庭。邀请按邮箱匹配，需自行通知对方。暂不支持自动重置或后台提醒。请勿录入敏感资料。
 
 卡面来源为 [Gold](https://www.uscreditcardguide.com/amex-premier-rewards-gold-card/)、[Platinum](https://www.uscreditcardguide.com/amex-platinum-card/) 和 [Sapphire Preferred](https://www.uscreditcardguide.com/chase-sapphire-preferred-credit-card/) 信用卡指南，各品牌权利归原权利人。图标来自 Lucide，见 icons/LICENSE。
+
+## 自行部署
+
+在自己的 Supabase 项目应用 supabase/migrations 中的 SQL。开启邮箱确认，将 Auth 的 Site URL 设为部署地址，config.js 仅填写项目 URL 和 publishable key。禁止放入服务密钥。使用 npm test 在临时 PostgreSQL 实例检查访问控制。三个写入函数以 SECURITY DEFINER 执行，仅授权 authenticated，固定空 search_path，并在数据库校验调用者或已验证的受邀邮箱。站点访问权限须单独配置。

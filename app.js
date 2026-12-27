@@ -83,6 +83,7 @@ function go(n) {
   scrollTo(0, 0);
 }
 function save() {
+  if (wallet) return saveCloud();
   localStorage.setItem("perks-v1", JSON.stringify(db));
   modal.close();
   render();
@@ -187,9 +188,11 @@ function render() {
     total = sum("used"),
     fees = cards.reduce((n, c) => n + c.fee, 0);
   $("header").innerHTML =
-    '<div class="brand">' +
+    '<button class="brand" onclick="account()">' +
     icon("layers") +
-    'CardPerks</div><div class="seg">' +
+    "CardPerks <small>" +
+    (wallet ? "家庭 ▾" : "Demo · 登录") +
+    '</small></button><div class="seg">' +
     ["全部家庭", "P1", "P2"]
       .map(
         (s, i) =>
@@ -260,7 +263,7 @@ function render() {
       )
       .join("") +
     "</div>";
-  let wallet =
+  let cardGrid =
     '<div class="cards">' +
     cards
       .map(
@@ -291,7 +294,7 @@ function render() {
         "</div></div>" +
         heading("下次续费", 1) +
         renew,
-      heading("我的卡包") + wallet,
+      heading("我的卡包") + cardGrid,
       heading("当期福利") + benefits(items),
       heading("开卡奖励 · SUB") + subs,
       hero +
@@ -308,7 +311,12 @@ function render() {
         money(fees) +
         "</div>" +
         renew,
-    ][page] + "<footer>原型 · 示例权益与日期 · 仅保存在本机</footer>";
+    ][page] +
+    "<footer>" +
+    (wallet
+      ? "家庭云端 · 模板权益与日期请核实"
+      : "Demo · 示例权益与日期 · 仅保存在本机") +
+    "</footer>";
 }
 function show(name, html) {
   modal.innerHTML =
@@ -460,3 +468,4 @@ function sub(i) {
   );
 }
 render();
+startCloud();
