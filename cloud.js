@@ -98,12 +98,13 @@ function validCards(cards) {
         /^\d{4}$/.test(c.num) &&
         dateOk(c.renew) &&
         amount(c.fee) &&
+        (c.activeNames === undefined || Array.isArray(c.activeNames)) &&
         Array.isArray(c.items) &&
         c.items.every(
           (b) =>
             b &&
             typeof b.name === "string" &&
-            (b.cycle === undefined || [0, 1, 3, 6, 12].includes(b.cycle)) &&
+            (b.cycle === undefined || [0, 1, 3, 6, 12, 99].includes(b.cycle)) &&
             (b.history === undefined ||
               (Array.isArray(b.history) &&
                 b.history.every(

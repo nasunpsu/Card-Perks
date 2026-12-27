@@ -30,3 +30,31 @@ updatePeriods(cards, "2028-01-01");
 assert.equal(h.end, "2028-06-30");
 assert.equal(u.end, "2028-01-31");
 console.log("Periods passed");
+const anniversary = require("node:vm").runInNewContext(
+  require("fs").readFileSync("periods.js", "utf8") + ";periodEnd",
+);
+assert.equal(anniversary("2027-05-01", 99, "2027-06-15"), "2027-06-14");
+assert.equal(anniversary("2027-06-15", 99, "2027-06-15"), "2028-06-14");
+const monthly = {
+  cycle: 1,
+  seasonal: true,
+  value: 15,
+  used: 10,
+  end: "2027-11-30",
+};
+const quarter = {
+  cycle: 3,
+  kind: "activation",
+  enrolled: true,
+  end: "2027-12-31",
+  used: 500,
+  value: 1500,
+};
+const batch = [{ items: [monthly, quarter] }];
+updatePeriods(batch, "2027-12-01");
+assert.equal(monthly.value, 35);
+assert.equal(quarter.enrolled, true);
+updatePeriods(batch, "2028-01-01");
+assert.equal(monthly.value, 15);
+assert.equal(quarter.enrolled, false);
+assert.equal(quarter.history[0].used, 500);

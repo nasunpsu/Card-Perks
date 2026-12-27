@@ -1,32 +1,6 @@
 const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
   icon = (n) => '<i style="--icon:url(icons/' + n + '.svg)"></i>';
-const templates = [
-  [
-    "Amex Gold",
-    "amex-premier-rewards-gold-card",
-    325,
-    [
-      ["Dining Credit", 10],
-      ["Uber Cash", 10],
-    ],
-  ],
-  [
-    "Amex Platinum",
-    "amex-platinum-card",
-    895,
-    [
-      ["Uber Cash", 15],
-      ["Hotel Credit", 300],
-    ],
-  ],
-  [
-    "Chase Sapphire Preferred",
-    "chase-sapphire-preferred-credit-card",
-    95,
-    [["Hotel Credit", 50]],
-  ],
-];
 const date = (n) => {
   let d = new Date();
   d.setDate(d.getDate() + n);
@@ -46,7 +20,7 @@ function card(t, p, num, renew) {
     num,
     renew,
     fee,
-    items: items.map(([name, value]) => ({ name, value, used: 0, end: renew })),
+    items: items.map((row) => makeItem(t, row, renew)),
   };
 }
 function demo() {
@@ -117,7 +91,10 @@ function benefits(items) {
           '<button class="grow" onclick="benefit(' +
           k +
           ')"><b>' +
+          (b.hidden ? "已隐藏 · " : "") +
           escapeText(b.name) +
+          (spending(b) ? " · 消费" : "") +
+          (enroll(b) ? (b.enrolled ? " · 已激活" : " · 待激活") : "") +
           "</b><small>" +
           title(c) +
           " · " +
@@ -127,7 +104,7 @@ function benefits(items) {
           " · " +
           b.end +
           '</small></button><div class="price">' +
-          money(done ? b.value : b.value - b.used) +
+          amountText(b, done ? b.value : b.value - b.used) +
           "<small>" +
           (done ? "已使用" : left(b.end)) +
           '</small></div><button aria-label="' +
@@ -184,12 +161,15 @@ function bonus(c) {
   );
 }
 function render() {
-  let cards = db.filter((c) => !person || c.p === person),
+  let cards = db.filter((c) => !c.archived && (!person || c.p === person)),
     items = cards
-      .flatMap((c) => c.items.map((b) => ({ b, c })))
+      .flatMap((c) => c.items.filter((b) => !b.hidden).map((b) => ({ b, c })))
       .sort((a, b) => a.b.end.localeCompare(b.b.end)),
     pending = items.filter(({ b }) => b.used < b.value && days(b.end) >= 0);
-  let sum = (k) => items.reduce((n, { b }) => n + b[k], 0),
+  let sum = (k) =>
+      items
+        .filter(({ b }) => !units(b) && !spending(b))
+        .reduce((n, { b }) => n + b[k], 0),
     total = sum("used"),
     fees = cards.reduce((n, c) => n + c.fee, 0);
   $("header").innerHTML =
@@ -299,7 +279,21 @@ function render() {
         "</div></div>" +
         heading("下次续费", 1) +
         renew,
-      heading("我的卡包") + cardGrid,
+      heading("我的卡包") +
+        cardGrid +
+        db
+          .map((c, i) =>
+            c.archived && (!person || person === c.p)
+              ? '<button class="row" onclick="detail(' +
+                i +
+                ')">已归档 · ' +
+                title(c) +
+                " · " +
+                label(c) +
+                "</button>"
+              : "",
+          )
+          .join(""),
       heading("当期福利") + benefits(items),
       heading("开卡奖励 · SUB") + subs,
       hero +
@@ -352,7 +346,10 @@ function detail(i) {
       templates[c.t][1] +
       '/">北美信用卡指南 ' +
       icon("arrow-up-right") +
-      "</a><h3>当期福利</h3>" +
+      "</a>" +
+      extra(i) +
+      memberPanel(i) +
+      "<h3>当期福利</h3>" +
       benefits(c.items.map((b) => ({ b, c }))) +
       '<button class="save" onclick="benefit(' +
       i +
@@ -425,8 +422,12 @@ function edit(i) {
       field("renew", "下次续费", c.renew, "date") +
       field("fee", "年费 USD", c.fee),
     (v) => {
-      if (db[i]) Object.assign(c, v);
-      else db.push({ ...card(v.t, v.p, v.num, v.renew), ...v });
+      if (db[i]) {
+        Object.assign(c, v);
+        for (const b of c.items)
+          if (b.cycle === 99 && b.end >= date(0))
+            b.end = periodEnd(date(0), 99, c.renew);
+      } else db.push({ ...card(v.t, v.p, v.num, v.renew), ...v });
       if (person) person = v.p;
       page = 1;
     },
@@ -438,7 +439,12 @@ function benefit(i, j) {
   form(
     "记录福利",
     field("name", "福利名称", b.name, "text") +
-      `重置周期<select name="cycle" onchange="this.form.end.readOnly=!!+this.value;if(+this.value)this.form.end.value=endOfPeriod(date(0),+this.value)">${Object.entries(
+      option("hidden", "隐藏并排除统计", b.hidden) +
+      (enroll(b) ? option("enrolled", "已注册 / 已激活", b.enrolled) : "") +
+      (b.seasonal !== undefined
+        ? option("seasonal", "按月自动使用 $15 / 12 月 $35", b.seasonal)
+        : "") +
+      `重置周期<select name="cycle" onchange="this.form.end.readOnly=!!+this.value;if(+this.value)this.form.end.value=periodEnd(date(0),+this.value,'${c.renew}')">${Object.entries(
         cycles,
       )
         .map(
@@ -458,14 +464,14 @@ function benefit(i, j) {
       ) +
       field(
         "value",
-        "额度 USD",
+        units(b) ? "数量" : spending(b) ? "消费目标 USD" : "额度 USD",
         b.value,
         "number",
         'min=".01" step=".01" oninput="this.form.used.max=this.value"',
       ) +
       field(
         "used",
-        "已使用 USD",
+        units(b) ? "已使用数量" : spending(b) ? "累计消费 USD" : "已使用 USD",
         b.used,
         "number",
         'min="0" step=".01" max="' + b.value + '"',
@@ -480,16 +486,25 @@ function benefit(i, j) {
                 "<p>" +
                 escapeText(h.end) +
                 " · " +
-                money(h.used) +
+                amountText(b, h.used) +
                 " / " +
-                money(h.value) +
+                amountText(b, h.value) +
                 "</p>",
             )
             .join("") +
           "</details>"
         : ""),
     (v) => {
-      if (v.cycle) v.end = endOfPeriod(date(0), v.cycle);
+      if (v.cycle) v.end = periodEnd(date(0), v.cycle, c.renew);
+      v.hidden = !!v.hidden;
+      v.kind = b.kind || "";
+      if (enroll(b)) v.enrolled = !!v.enrolled;
+      if (b.seasonal !== undefined)
+        v.seasonal =
+          !!v.seasonal &&
+          v.cycle === 1 &&
+          v.value === (v.end.slice(5, 7) === "12" ? 35 : 15);
+
       if (b.history) v.history = b.history;
       c.items[j ?? c.items.length] = v;
     },

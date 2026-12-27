@@ -11,3 +11,7 @@ Demo 使用当前浏览器的 localStorage（perks-v1）。点左上角登录，
 ## 自行部署
 
 在自己的 Supabase 项目应用 supabase/migrations 中的 SQL。开启邮箱确认，将 Auth 的 Site URL 设为部署地址，config.js 仅填写项目 URL 和 publishable key。禁止放入服务密钥。使用 npm test 在临时 PostgreSQL 实例检查访问控制。三个写入函数以 SECURITY DEFINER 执行，仅授权 authenticated，固定空 search_path，并在数据库校验调用者或已验证的受邀邮箱。站点访问权限须单独配置。
+
+## 模板与记录
+
+catalog.js 按固定编号追加卡片，卡面取自每张卡详情所链接的 US Credit Card Guide。官网入口用于核对条款，模板只覆盖常用权益。既有卡片在详情中选择更新。持卡年按续费月日推算，券数量按发放周期记录，不代表实际失效日。隐藏项、消费门槛、券和归档卡不计入可用报销金额。家庭成员共享修改权限，永久删除会影响整个家庭。
