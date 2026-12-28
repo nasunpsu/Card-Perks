@@ -18,7 +18,7 @@ Demo 使用当前浏览器的 localStorage（perks-v1）。线上家庭卡包由
 
 catalog.js 按固定编号追加卡片，多数卡面取自每张卡详情所链接的 US Credit Card Guide。官网入口用于核对条款，模板只覆盖常用权益。既有卡片在详情中选择更新。持卡年按续费月日推算，券数量按发放周期记录，不代表实际失效日。隐藏项、消费门槛、券和归档卡不计入可用报销金额。家庭成员共享修改权限，永久删除会影响整个家庭。
 
-卡面来源见 [Amazon Prime Visa（PocketWatch）](https://github.com/viperrcrypto/PocketWatch/blob/a4854186724af76a1ca6cc634b2118c14d0759fc/public/card-art/amazon-prime-visa.png)和 [Citi AAdvantage Platinum Select（SmartPay）](https://github.com/orancummins/smartpay/blob/2605dfced6de93d2ccef878518964bd57a4ed84d/app/static/cards/citi_aa_platinum_select.webp)。
+卡面来源见 [Costco Anywhere Visa（card_tracker）](https://github.com/chwrd/card_tracker/blob/3681b49e7ea777050d63ad1a446828df235d8b4b/public/cards/citi-costco-anywhere-visa.webp)、[Amazon Prime Visa（PocketWatch）](https://github.com/viperrcrypto/PocketWatch/blob/a4854186724af76a1ca6cc634b2118c14d0759fc/public/card-art/amazon-prime-visa.png)和 [Citi AAdvantage Platinum Select（SmartPay）](https://github.com/orancummins/smartpay/blob/2605dfced6de93d2ccef878518964bd57a4ed84d/app/static/cards/citi_aa_platinum_select.webp)。
 
 ## v0.3.2 测试
 

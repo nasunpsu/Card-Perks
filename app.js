@@ -424,7 +424,7 @@ const issuers = [
   ["Bank of America", [13, 14, 15]],
   ["Bilt", [12]],
   ["Discover", [16]],
-  ["Citi", [18]],
+  ["Citi", [18, 19]],
 ];
 function issuerPicker() {
   return `<label>发卡银行 / 品牌<select required onchange="selectIssuer(this)">
