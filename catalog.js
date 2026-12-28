@@ -43,6 +43,7 @@ const official = [
   "www.atmosrewards.com/",
   "www.discover.com/credit-cards/cash-back/cashback-calendar.html",
   "creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards",
+  "www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card",
 ];
 // Existing numeric template IDs are persisted. Append only.
 // name, amount, months (99 = anniversary), category, initially hidden
@@ -167,6 +168,12 @@ templates.push(
 templates.push(
   ["Discover it Cash Back", "discover-it-credit-card", 0, freedom],
   ["Amazon Prime Visa", "chase-amazon-prime-visa", 0, []],
+  [
+    "Citi / AAdvantage Platinum Select World Elite Mastercard",
+    "citi-aadvantage-platinum-select-credit-card",
+    99,
+    [["$125 American Airlines 航班折扣 · 达标并续卡", 20000, 99, "spend"]],
+  ],
 );
 const notes = [
   "美国超市和全球餐厅符合条件的消费可赚 4× MR，分别受年度上限限制。",
@@ -189,6 +196,7 @@ const notes = [
 notes.push(
   "每季度激活后，指定类别合计前 $1,500 返现 5%。激活前消费不追溯。",
   "信用卡无年费。符合条件的 Prime 会员在 Amazon.com、Amazon Fresh、Whole Foods Market 和 Chase Travel 享 5% 返现。餐厅、加油站及当地交通和通勤消费享 2%，其他消费享 1%。",
+  "标准年费 $99，首年优惠按账户调整。符合条件的 American Airlines、餐厅和加油站消费每 $1 积 2 英里。符合条件的美国国内航班享首件托运行李免费及优先登机。每持卡年消费满 $20,000 并续卡后可获 $125 American Airlines 航班折扣。",
 );
 function makeItem(t, row, renew) {
   const [
