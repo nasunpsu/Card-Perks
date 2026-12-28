@@ -420,7 +420,7 @@ function form(name, html, fn) {
 }
 const issuers = [
   ["American Express", [0, 1, 3, 4]],
-  ["Chase", [2, 5, 6, 7, 8, 9, 10, 11]],
+  ["Chase", [2, 5, 6, 7, 8, 9, 10, 11, 17]],
   ["Bank of America", [13, 14, 15]],
   ["Bilt", [12]],
   ["Discover", [16]],
