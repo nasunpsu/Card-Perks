@@ -420,3 +420,25 @@ test("shopping picker preserves issuer labels and applies only active remaining 
   assert.equal(run('shoppingRate(db[1],"PayPal").rate'), 5);
   assert.equal(run('shoppingRate(db[1],"Restaurants").rate'), 1);
 });
+
+test("matching Freedom and Discover cards remain visible below a higher cash rate", () => {
+  const { run } = app();
+  run(`db = [5,6,16,7].map(t => card(t,1,"1234",date(90)));
+    selectedShopping = "Dining";
+    const current = quarterKey(date(0));
+    mergeQuarters({
+      chase: {[current]: {checked:date(0),categories:["Dining"]}},
+      discover: {[current]: {checked:date(0),categories:["Restaurants"]}}
+    })`);
+  const pending = run("shoppingResults(db)");
+  assert.match(pending, /最高返现.*Freedom Flex/s);
+  assert.match(pending, /Freedom Visa.*若已激活可享 5%/s);
+  assert.match(pending, /Discover it Cash Back.*若已激活可享 5%/s);
+  run("db[0].items[0].enrolled = db[2].items[0].enrolled = true");
+  const active = run("shoppingResults(db)");
+  assert.equal((active.match(/class="pickRate">5%/g) || []).length, 2);
+  run("db[1].items[0].enrolled = true; db[2].items[0].used = 1500");
+  const stacked = run("shoppingResults(db)");
+  assert.match(stacked, /Freedom Flex.*7%.*Discover it Cash Back.*季度额度已用完/s);
+  assert.doesNotMatch(run("shoppingResults(db.slice(1))"), /Freedom Visa/);
+});

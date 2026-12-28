@@ -73,8 +73,7 @@ function rotation(card) {
     card.t === 16 ? "discover" : [5, 6].includes(card.t) ? "chase" : null;
   if (!bank) return;
   const item = card.items.find((b) => currentActivation(b, date(0)));
-  if (!item) return;
-  const categories = item.customCategories
+  const categories = item?.customCategories
     ? item.customCategories
         .split(/[·,，;；\n]/)
         .map((s) => s.trim())
@@ -94,6 +93,7 @@ function shoppingRate(card, name) {
   const visaOnly = has("costco", "costco gas");
   if (visaOnly && ![2, 5, 7, 8, 9, 10, 11, 13, 14, 15, 17, 19].includes(card.t))
     return;
+  let quarterly = false;
   let rate = 1,
     unit = "%",
     note = "";
@@ -159,10 +159,22 @@ function shoppingRate(card, name) {
               : 1;
       const offer = rotation(card);
       if (offer?.categories.some((cat) => has(categoryKey(cat)))) {
-        if (offer.item.enrolled) {
-          rate = capped(rate + 4, offer.item, rate);
-          note = "季度奖励 · " + note;
-        } else note = "未确认激活 · 仅计常规回报";
+        quarterly = true;
+        const bonus = rate + 4;
+        const item = offer.item;
+        if (!item) {
+          note = "季度奖励 " + bonus + "% · 请核对模板、激活及额度";
+        } else if (item.used >= item.value) {
+          note = "季度额度已用完 · 仅计常规回报";
+        } else {
+          const remaining = "剩余消费额度 " + money(item.value - item.used);
+          if (item.enrolled) {
+            rate = bonus;
+            note = "季度奖励 · " + remaining;
+          } else {
+            note = "未确认激活 · 若已激活可享 " + bonus + "% · " + remaining;
+          }
+        }
       }
       break;
     }
@@ -230,14 +242,16 @@ function shoppingRate(card, name) {
     default:
       return;
   }
-  return { card, rate, unit, note };
+  return { card, rate, unit, note, quarterly };
 }
 
 function shoppingResults(cards) {
   const groups = new Map();
+  const quarterly = [];
   for (const card of cards) {
     const result = shoppingRate(card, selectedShopping);
     if (!result) continue;
+    if (result.quarterly) quarterly.push(result);
     const best = groups.get(result.unit);
     if (!best || result.rate > best[0].rate) groups.set(result.unit, [result]);
     else if (result.rate === best[0].rate) best.push(result);
@@ -260,8 +274,12 @@ function shoppingResults(cards) {
       .join("");
   const cash = groups.get("%");
   groups.delete("%");
+  const otherOffers = quarterly
+    .filter(result => !cash.includes(result))
+    .sort((a, b) => b.rate - a.rate);
   return `<div aria-live="polite"><small>${escapeText(selectedShopping)}</small>
     ${cash ? "<b>最高返现</b>" + rows(["%", cash]) : ""}
+    ${otherOffers.length ? "<small>同类季度卡 · 右侧为当前计入的返现率</small>" + rows(["%", otherOffers]) : ""}
     ${groups.size ? "<b>各积分计划最高倍率</b>" + [...groups].map(rows).join("") : ""}
     <small>按美国消费估算，Chase 可兑换现金的积分按每点 1¢ 计算。积分按每 $1 显示。以商户分类、实际额度及银行条款为准。</small></div>`;
 }
