@@ -153,7 +153,7 @@ test("site session skips password; owner controls requests; guest sees no wallet
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
   page.setDefaultTimeout(4500);
-  await page.clock.setFixedTime(new Date("2026-12-23T12:00:00Z"));
+  await page.clock.setFixedTime(new Date("2026-12-30T12:00:00Z"));
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   let role = "guest",
@@ -169,7 +169,7 @@ test("site session skips password; owner controls requests; guest sees no wallet
           chase: {
             "2026-Q4": {
               categories: ["Seasonal stores"],
-              checked: "2026-12-22",
+              checked: "2026-12-30",
               closed: true,
             },
           },
@@ -226,7 +226,14 @@ test("site session skips password; owner controls requests; guest sees no wallet
   role = "owner";
   bound = true;
   await page.reload();
-  await page.getByText("Seasonal stores").waitFor();
+  await page.locator(".quarter").getByText("Seasonal stores").waitFor();
+  await page.selectOption("#shopping", { label: "Seasonal stores" });
+  assert.equal(await page.innerText(".pickRate"), "1%");
+  assert.match(await page.innerText(".picker"), /未确认激活/);
+  await page.locator("header").getByText("P2").click();
+  assert.match(await page.innerText(".picker"), /没有适用/);
+  await page.locator("header").getByText("P1").click();
+  assert.match(await page.innerText(".picker"), /1111/);
   assert.match(await page.innerText(".quarter"), /激活已截止/);
   await page.click(".brand");
   await page.waitForSelector('[data-action="POST"]');

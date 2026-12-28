@@ -45,6 +45,7 @@ function app() {
     "catalog.js",
     "annual.js",
     "quarters.js",
+    "picker.js",
     "app.js",
   ])
     vm.runInContext(readFileSync(file, "utf8"), context, { filename: file });
@@ -393,4 +394,29 @@ test("wallet groups by issuer without changing indices or mixing archived cards"
   run("person=2;render()");
   assert.match(nodes.main.innerHTML,/Discover<\/h3><small>1 张/);
   assert.doesNotMatch(nodes.main.innerHTML,/Chase|American Express|已归档/);
+});
+
+test("shopping picker preserves issuer labels and applies only active remaining bonuses", () => {
+  const { run } = app();
+  run(`db = [6,16,19].map(t => card(t,1,"1234",date(90)));
+    const key = quarterKey(date(0));
+    mergeQuarters({
+      chase: {[key]: {checked:date(0),categories:["Dining","Grocery Stores (excluding Walmart® and Target®)"]}},
+      discover: {[key]: {checked:date(0),categories:["Restaurants","Utilities"]}}
+    })`);
+  const picker = run("shoppingPicker(db)");
+  for (const label of ["Dining", "Restaurants", "Utilities", "Grocery Stores (excluding Walmart® and Target®)"])
+    assert.ok(picker.includes(">" + label + "</option>"));
+  assert.equal(run('shoppingRate(db[0],"Restaurants").rate'), 3);
+  run("db[0].items[0].enrolled = db[1].items[0].enrolled = true");
+  assert.equal(run('shoppingRate(db[0],"Restaurants").rate'), 7);
+  assert.equal(run('shoppingRate(db[1],"Dining").rate'), 5);
+  assert.equal(run('shoppingRate(db[0],"Walmart").rate'), 1);
+  run("db[0].items[0].used = 1500");
+  assert.equal(run('shoppingRate(db[0],"Dining").rate'), 3);
+  assert.equal(run('shoppingRate(db[1],"Costco")'), undefined);
+  assert.equal(run('shoppingRate(db[2],"Costco Gas").rate'), 5);
+  run('db[1].items[0].customCategories = "Drugstores · PayPal"');
+  assert.equal(run('shoppingRate(db[1],"PayPal").rate'), 5);
+  assert.equal(run('shoppingRate(db[1],"Restaurants").rate'), 1);
 });

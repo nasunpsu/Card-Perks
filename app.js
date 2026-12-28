@@ -279,6 +279,7 @@ function render() {
     .join("");
   $("main").innerHTML =
     [
+      shoppingPicker(cards) +
       hero +
         quarterPanel(cards) +
         '<div class="grid"><div>' +

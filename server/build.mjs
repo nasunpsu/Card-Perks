@@ -11,6 +11,7 @@ const files = [
   "sdk.js",
   "app.js",
   "quarters.js",
+  "picker.js",
   "catalog.js",
   "config.js",
   "storage.js",
@@ -25,7 +26,10 @@ const files = [
 ];
 const assets = {};
 for (const f of files) {
-  const bytes = read(f);
+  // Start with the bundled calendar even before the live feed responds.
+  const bytes = f === "quarters.js"
+    ? Buffer.from(read(f, "utf8") + "\nmergeQuarters(" + read("data/quarters.json", "utf8") + ");\n")
+    : read(f);
   const type = {
     html: "text/html; charset=utf-8",
     png: "image/png",

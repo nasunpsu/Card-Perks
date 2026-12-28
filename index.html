@@ -440,6 +440,12 @@
     dialog .close[hidden] {
       display: none;
     }
+    .picker {padding-block:16px;margin-bottom:16px}
+    .picker label {font-size:19px;font-weight:700}
+    .picker select {margin:10px 0 0}
+    .picker div > small {margin:12px 0;overflow-wrap:anywhere}
+    .pickRate {color:#5755d9;white-space:nowrap}
+    @media(prefers-color-scheme:dark){.pickRate{color:#bcbaff}}
     .quarter {padding-block:16px;margin-bottom:10px;overflow-wrap:anywhere}
     .quarter .line {gap:8px;flex-wrap:wrap}
     .quarter .qcats {font-weight:650;margin:12px 0 7px;line-height:1.45}
@@ -462,5 +468,6 @@
   <script src="catalog.js"></script>
   <script src="annual.js"></script>
   <script src="quarters.js"></script>
+  <script src="picker.js"></script>
   <script src="app.js"></script>
 </html>

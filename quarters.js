@@ -56,6 +56,10 @@ async function refreshQuarters() {
   }
   if (wallet && page === 0 && !modal.open && !busy) render();
 }
+function currentActivation(b, today) {
+  return b.kind === "activation" && b.cycle === 3 && !b.hidden &&
+    b.end === endOfPeriod(today, 3);
+}
 function quarterPanel(cards) {
   const today = date(0),
     key = quarterKey(today),
@@ -65,13 +69,7 @@ function quarterPanel(cards) {
       const bank =
         c.t === 16 ? "discover" : [5, 6].includes(c.t) ? "chase" : null;
       if (!bank) return "";
-      const j = c.items.findIndex(
-        (b) =>
-          b.kind === "activation" &&
-          b.cycle === 3 &&
-          !b.hidden &&
-          b.end === endOfPeriod(today, 3),
-      );
+      const j = c.items.findIndex(b => currentActivation(b, today));
       if (j < 0) return "";
       const b = c.items[j],
         i = id(c),
