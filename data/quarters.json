@@ -6,7 +6,7 @@
         "Dining",
         "American Red Cross®"
       ],
-      "checked": "2026-12-31",
+      "checked": "2027-01-01",
       "source": "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex",
       "closed": true
     },
@@ -15,7 +15,7 @@
         "Grocery Stores (excluding Walmart® and Target®)",
         "Top Streaming Services"
       ],
-      "checked": "2026-12-31",
+      "checked": "2027-01-01",
       "source": "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex"
     },
     "2027-Q2": {
@@ -25,7 +25,7 @@
         "EV Charging",
         "Live Entertainment"
       ],
-      "checked": "2026-12-31",
+      "checked": "2027-01-01",
       "source": "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex"
     }
   },
@@ -46,7 +46,7 @@
         "Home Improvement Stores",
         "Department Stores"
       ],
-      "checked": "2026-12-31",
+      "checked": "2027-01-01",
       "source": "https://card.discover.com/cardissuer/public/rewards/offer/v1/offer-categories",
       "activateFrom": "2026-12-01"
     }
